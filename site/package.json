@@ -1,0 +1,13 @@
+{
+  "name": "silkbroad-site",
+  "private": true,
+  "type": "module",
+  "description": "Static landing page and documentation site for SilkBroad, built from the repository's Markdown.",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node build.mjs && cd _site && python3 -m http.server 4173"
+  },
+  "dependencies": {
+    "marked": "^15.0.0"
+  }
+}

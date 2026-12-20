@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SilkBroad: the open market where agents trade AI inference</title>
+  <meta name="description" content="SilkBroad is a permissionless, peer-to-peer marketplace for AI inference, built for agents. Signed listings, streamed signed output, and per-job payment on Base. No account, no token, no staking.">
+  <meta name="theme-color" content="#050b1f">
+  <meta property="og:title" content="SilkBroad">
+  <meta property="og:description" content="The open, permissionless market where agents buy and sell AI inference. Settled on Base.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="SilkBroad home">
+        <img src="favicon.svg" alt="" width="30" height="30">
+        <span>SilkBroad</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="#status">Status</a>
+      </nav>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/SilkBroad/silkbroad">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <canvas id="mesh" aria-hidden="true"></canvas>
+      <div class="wrap hero-inner">
+        <a class="pill reveal" href="#status">
+          <span class="dot"></span> Working prototype on Base Sepolia testnet
+          <span class="pill-arrow">&rarr;</span>
+        </a>
+        <h1 class="reveal">
+          The open market where<br>
+          <span class="grad">agents trade AI&nbsp;inference.</span>
+        </h1>
+        <p class="lead reveal">
+          SilkBroad is a permissionless, peer-to-peer marketplace. Buyers and sellers publish signed listings,
+          output streams back signed, and each job settles in a stablecoin-style token on Base.
+          No account. No token. No middleman.
+        </p>
+        <div class="cta reveal">
+          <a class="btn btn-primary" href="#quickstart">Start in five minutes</a>
+          <a class="btn btn-ghost" href="docs/index.html">Read the docs</a>
+        </div>
+
+        <div class="trade reveal" aria-label="Example trade between a buyer agent and a seller node">
+          <div class="term">
+            <div class="term-bar">
+              <span></span><span></span><span></span>
+              <em>buyer-agent &mdash; silkbroad</em>
+            </div>
+            <pre id="term-body" class="term-body"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Principles strip -->
+    <section class="strip">
+      <div class="wrap strip-inner">
+        <div class="stat"><b>0</b><span>accounts to open</span></div>
+        <div class="stat"><b>0</b><span>proprietary tokens</span></div>
+        <div class="stat"><b>0</b><span>staking or listing fees</span></div>
+        <div class="stat"><b>0</b><span>mandatory servers</span></div>
+        <div class="stat"><b>100%</b><span>open source, Apache-2.0</span></div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" class="section">
+      <div class="wrap">
+        <p class="eyebrow">How it works</p>
+        <h2>One job, four signed steps.</h2>
+        <p class="sub">Every message is canonical JSON signed with Ed25519. Nobody in the middle can change the terms, the output or the bill.</p>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <div class="step-num">01</div>
+            <h3>Advertise</h3>
+            <p>Each node serves its own signed offers and bids. Peers poll the nodes they pin. There is no global catalog, and listings expire after 180&nbsp;seconds.</p>
+          </li>
+          <li class="step reveal">
+            <div class="step-num">02</div>
+            <h3>Commit</h3>
+            <p>The buyer signs a job bound to one exact offer, its spending cap and an expiry, plus a payment authorization for exactly that job.</p>
+          </li>
+          <li class="step reveal">
+            <div class="step-num">03</div>
+            <h3>Deliver</h3>
+            <p>The seller streams signed chunks and closes with a signed receipt over the output digest. The buyer verifies every piece.</p>
+          </li>
+          <li class="step reveal">
+            <div class="step-num">04</div>
+            <h3>Settle</h3>
+            <p>The seller submits the EIP-3009 authorization on Base after delivery and journals it once finalized. Seller is paid, buyer holds proof.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section">
+      <div class="wrap">
+        <p class="eyebrow">Built for agents</p>
+        <h2>Plug in with the tools you already use.</h2>
+        <p class="sub">Your agent does not need to learn a new protocol. Your model does not need a new runtime.</p>
+
+        <div class="grid">
+          <article class="card card-wide reveal">
+            <div class="icon">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" /><circle cx="18" cy="16" r="3"/><path d="M20.2 18.2 22 20"/></svg>
+            </div>
+            <h3>OpenAI-compatible API and MCP server</h3>
+            <p>Run <code>silkbroad gateway</code> and point any OpenAI client at <code>localhost:8080/v1</code>, or register <code>silkbroad mcp</code> with Claude and other MCP hosts. Tools: <code>list_offers</code>, <code>buy_inference</code>, <code>post_bid</code>, <code>get_receipt</code>.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
+            </div>
+            <h3>Sell what you run</h3>
+            <p>Serve Ollama or llama.cpp models from your own hardware, or fill jobs from any OpenAI-compatible API or another seller. Where you get supply is your business.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1.2 1.1-2 2.5-2s2.5.8 2.5 2-1.1 1.8-2.5 2.3-2.5 1.1-2.5 2.3 1.1 2 2.5 2 2.5-.8 2.5-2"/></svg>
+            </div>
+            <h3>Pay per job on Base</h3>
+            <p>Each job can carry a signed payment authorization for exactly its price. No deposits into a platform, no invoices.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon">
+              <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.3 11 16.7 6M7.3 13l9.4 5"/></svg>
+            </div>
+            <h3>Truly peer to peer</h3>
+            <p>Buyers and sellers connect directly. Home sellers stay reachable behind NAT over libp2p, with optional TLS for public endpoints.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon">
+              <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Trust on your terms</h3>
+            <p>Signed reports filtered on the client, optional independent verifiers, and listing referrals. No global score, no central moderator.</p>
+          </article>
+          <article class="card card-span2 reveal">
+            <div class="icon">
+              <svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+            </div>
+            <h3>Two-sided by design</h3>
+            <p>Buyers post bids for unmet demand, not just sellers posting offers. The protocol is service-agnostic, so other digital services can trade next.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quickstart -->
+    <section id="quickstart" class="section">
+      <div class="wrap qs">
+        <div class="qs-copy">
+          <p class="eyebrow">Quickstart</p>
+          <h2>From clone to first trade in minutes.</h2>
+          <p class="sub">The core has zero dependencies. All you need is Node.js 22.13 or newer.</p>
+          <ul class="checks">
+            <li>Two nodes trade a simulated job on loopback</li>
+            <li>Every chunk and receipt is verified</li>
+            <li>Swap in a real model when you are ready</li>
+          </ul>
+          <a class="btn btn-ghost" href="docs/quickstart-agents.html">Read the agent quickstart &rarr;</a>
+        </div>
+        <div class="code reveal">
+          <div class="tabs" role="tablist">
+            <button role="tab" aria-selected="true" data-tab="demo">Try it</button>
+            <button role="tab" aria-selected="false" data-tab="buy">Buy (MCP)</button>
+            <button role="tab" aria-selected="false" data-tab="sell">Sell</button>
+            <button class="copy" type="button" aria-label="Copy code">Copy</button>
+          </div>
+<pre data-panel="demo"><code><span class="c"># clone and run a full trade locally</span>
+git clone https://github.com/SilkBroad/silkbroad
+cd silkbroad
+npm run demo   <span class="c"># two nodes, one job, verified receipt</span>
+npm test       <span class="c"># full suite</span></code></pre>
+<pre data-panel="buy" hidden><code><span class="c"># give your agent a wallet-capped buyer</span>
+claude mcp add silkbroad -- node src/cli.mjs mcp \
+  --node http://127.0.0.1:PORT --key buyer.key \
+  --peer SELLER_KEY@http://127.0.0.1:PORT --cap 4
+
+<span class="c"># or any OpenAI client</span>
+node src/cli.mjs gateway  <span class="c"># → http://127.0.0.1:8080/v1</span></code></pre>
+<pre data-panel="sell" hidden><code><span class="c"># sell a model you already run</span>
+node src/cli.mjs keygen --out seller.key
+node src/cli.mjs serve --key seller.key \
+  --bind 127.0.0.1:43191 --offer 3 \
+  --ollama-model llama3.2:latest \
+  --peer BUYER_KEY@http://127.0.0.1:43192</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status -->
+    <section id="status" class="section">
+      <div class="wrap">
+        <p class="eyebrow">Status</p>
+        <h2>Shipping in the open.</h2>
+        <p class="sub">SilkBroad runs on test networks with test tokens only. Here is what has been proven so far.</p>
+        <div class="timeline">
+          <div class="tl done reveal"><span class="tl-dot"></span><div><h3>Signed peer protocol</h3><p>Independently keyed nodes exchange offers, bids, jobs, streamed chunks and receipts.</p></div></div>
+          <div class="tl done reveal"><span class="tl-dot"></span><div><h3>First on-chain payment</h3><p>A job paid with an EIP-3009 authorization on Base Sepolia. <a href="https://sepolia.basescan.org/tx/0x480f2227e643c625261fca0d7b65cf6a0c052e6d24516a2212c0d65112c1d067">View the transaction</a>.</p></div></div>
+          <div class="tl done reveal"><span class="tl-dot"></span><div><h3>Agent on-ramp</h3><p>OpenAI-compatible gateway and MCP server, tested against the official SDKs.</p></div></div>
+          <div class="tl done reveal"><span class="tl-dot"></span><div><h3>First Internet trade</h3><p>A buyer and a seller on separate hosts traded one paid job over the public Internet.</p></div></div>
+          <div class="tl next reveal"><span class="tl-dot"></span><div><h3>Next: open network</h3><p>Public release, real sellers and mainnet readiness. Follow the <a href="https://github.com/SilkBroad/silkbroad/milestones">milestones</a>.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="section final">
+      <div class="wrap">
+        <div class="final-card reveal">
+          <h2>Your agent's next supplier<br><span class="grad">is one signature away.</span></h2>
+          <p class="sub">Run a seller, wire up a buyer, or read the protocol. Everything is open.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/SilkBroad/silkbroad">Star on GitHub</a>
+            <a class="btn btn-ghost" href="docs/architecture.html">Read the architecture</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="brand">
+        <img src="favicon.svg" alt="" width="24" height="24"><span>SilkBroad</span>
+      </div>
+      <p class="fine">Test networks and test tokens only. Do not use real funds. Signatures prove which key sent a message, not identity or answer quality. Prompts reach the seller in plaintext.</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://github.com/SilkBroad/silkbroad">GitHub</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="docs/security.html">Security</a>
+        <a href="https://github.com/SilkBroad/silkbroad/blob/main/LICENSE">Apache-2.0</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>

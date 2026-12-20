@@ -1,0 +1,19 @@
+# Secret scan settings. CI runs gitleaks over the full history (.github/workflows/test.yml).
+# Allowlisted values are public: contract addresses, fixture digests and test hashes, not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public addresses and fixture digests"
+regexes = [
+  '''(?i)0x4ed1ff679e295d36af42a40087878bce203062ac''', # SilkBroad Test Dollar on Base Sepolia
+  '''(?i)0x7c2c473fe8587491e8c1acb74c30bb9ed022e620''', # SilkBroad Test Dollar with transfer (escrow runs), Base Sepolia
+  '''(?i)0xda51d1d69e7b6d53ec3d93889e0d71a05c95fc43''', # ReviewEscrow on Base Sepolia
+  '''0GTR36M7UErkTwI6uVlFoHV1M6v8KfudwqKc23axdAU''', # public entry node id (src/entry-nodes.mjs)
+  '''12D3KooWPqr8p617RWDHHdNayCRsNgtbPEmvKfn7zGdTNgRQFnya''', # public entry node libp2p peer id
+  '''(?i)0x036cbd53842c5426634e7929541ec2318f3dcf7e''', # USDC on Base Sepolia
+  '''(?i)0x833589fcd6edb6e08f4c7c32d4f71b54bd''', # USDC on Base (and a truncated copy in a test)
+  '''6317c7bfd13ff1c605cf4c9d6b0066ae555e89bc0aca7c81ef07c14a6a5782ec''', # EIP-712 domain id in a lab fixture
+  '''3516f117c1dd85c51594e0942d62bbbe325b0b4f570b8f06a3c3e0521710827c''', # digest of a fixture API string
+  '''d0318758fa13f4024de3ea20b711a7ac6317554f322496f8cd94e855209afb3f''', # holdout answer-key SHA-256
+]

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "fixture": "support-routing-private-holdout-v1",
+  "source": "authored-synthetic-no-customer-data",
+  "cases": [
+    {
+      "id": "holdout-01",
+      "ticket": "The quarterly invoice lists a sales-tax line twice; please check the total."
+    },
+    {
+      "id": "holdout-02",
+      "ticket": "I need to change the public display name on my profile."
+    },
+    {
+      "id": "holdout-03",
+      "ticket": "The desktop app closes whenever I export a chart as SVG."
+    },
+    {
+      "id": "holdout-04",
+      "ticket": "I need a copy of my invoice, but I cannot sign in to retrieve it."
+    },
+    {
+      "id": "holdout-05",
+      "ticket": "Please explain why this month's invoice includes a separate archive-storage fee."
+    },
+    {
+      "id": "holdout-06",
+      "ticket": "The report preview replaces every accented letter with a square."
+    },
+    {
+      "id": "holdout-07",
+      "ticket": "Please remove the recovery phone number from my sign-in profile."
+    },
+    {
+      "id": "holdout-08",
+      "ticket": "The result is still not what I expected after yesterday's change."
+    }
+  ]
+}

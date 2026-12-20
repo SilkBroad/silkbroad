@@ -1,0 +1,13 @@
+{
+  "name": "silkbroad",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "bin": { "silkbroad": "src/cli.mjs" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1",
+    "demo": "node scripts/demo.mjs"
+  }
+}

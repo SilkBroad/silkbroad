@@ -1,0 +1,74 @@
+# One public SilkBroad entry point (gossip hub) with a cloudflared sidecar. See deploy/k3s/README.md.
+# The node listens on loopback only; cloudflared in the same pod publishes it, so the pod needs no Service or Ingress.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: silkbroad
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: silkbroad-hub
+  namespace: silkbroad
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: silkbroad-hub
+  template:
+    metadata:
+      labels:
+        app: silkbroad-hub
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: silkbroad
+          image: ghcr.io/silkbroad/silkbroad-node:main
+          imagePullPolicy: Always
+          args: ["serve", "--key", "/keys/node.key", "--bind", "127.0.0.1:8080", "--public-url", "https://node.example.org:443", "--peer-transport", "--gossip-open", "--peer-transport-ws", "4002"]
+          volumeMounts:
+            - name: node-key
+              mountPath: /keys
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:8080/v1/listings').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.12.0
+          args: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: silkbroad-tunnel
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: node-key
+          secret:
+            secretName: silkbroad-node-key
+            defaultMode: 0440

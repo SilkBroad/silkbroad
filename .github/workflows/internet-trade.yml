@@ -1,0 +1,153 @@
+# One paid job between two hosts over the public Internet (issue #14). Base Sepolia and the
+# SilkBroad test token only. The seller runs on one runner behind a no-account Cloudflare quick
+# tunnel; the buyer runs on another runner and reaches it only through that public HTTPS URL.
+# All keys are generated for this run and thrown away. The setup job prints the two wallet
+# addresses and waits until an operator tops them up (integration/testnet-payment/fund.mjs).
+# Starts on a push whose commit message contains [internet-trade], or by hand.
+name: internet-trade
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RPC: https://sepolia.base.org
+  RPC2: https://base-sepolia-rpc.publicnode.com
+  TOKEN: '0x4ed1ff679e295d36af42a40087878bce203062ac'
+  WEI: '500000000000000'
+  ATOMS: '5000'
+
+jobs:
+  setup:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[internet-trade]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      keys: ${{ steps.keys.outputs.keys }}
+      seller_wallet: ${{ steps.keys.outputs.seller_wallet }}
+      buyer_wallet: ${{ steps.keys.outputs.buyer_wallet }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: integration/testnet-payment
+      - name: Disposable identities and test wallets
+        id: keys
+        run: |
+          mkdir -p "$RUNNER_TEMP/k" && cd "$RUNNER_TEMP/k"
+          node "$GITHUB_WORKSPACE/src/cli.mjs" keygen --out seller.id
+          node "$GITHUB_WORKSPACE/src/cli.mjs" keygen --out buyer.id
+          SELLER_WALLET=$(node "$GITHUB_WORKSPACE/integration/testnet-payment/wallet.mjs" seller.evmkey)
+          BUYER_WALLET=$(node "$GITHUB_WORKSPACE/integration/testnet-payment/wallet.mjs" buyer.evmkey)
+          echo "seller_wallet=$SELLER_WALLET" >> "$GITHUB_OUTPUT"
+          echo "buyer_wallet=$BUYER_WALLET" >> "$GITHUB_OUTPUT"
+          # Job logs are readable only once a job ends, so the addresses are printed here and funding is awaited next.
+          echo "FUND-ME seller=$SELLER_WALLET buyer=$BUYER_WALLET wei=$WEI atoms=$ATOMS"
+          echo "keys=$(tar cz seller.id buyer.id seller.evmkey buyer.evmkey | base64 -w0)" >> "$GITHUB_OUTPUT"
+
+  funds:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: integration/testnet-payment
+      - name: Wait for test funds
+        working-directory: integration/testnet-payment
+        env:
+          SELLER_WALLET: ${{ needs.setup.outputs.seller_wallet }}
+          BUYER_WALLET: ${{ needs.setup.outputs.buyer_wallet }}
+        run: |
+          node fund.mjs --rpc "$RPC" --wait --timeout 2100 --seller "$SELLER_WALLET" --wei "$WEI" --buyer "$BUYER_WALLET" --atoms "$ATOMS"
+
+  seller:
+    needs: [setup, funds]
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: integration/testnet-payment
+      - name: Seller behind a quick tunnel
+        run: |
+          mkdir -p "$RUNNER_TEMP/k" && cd "$RUNNER_TEMP/k" && echo '${{ needs.setup.outputs.keys }}' | base64 -d | tar xz
+          curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x cloudflared
+          # Quick tunnels often answer 429 to shared runner IPs: retry, then fall back to localhost.run (also no account).
+          HOST=
+          for try in 1 2 3; do
+            ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 > tunnel.log 2>&1 &
+            for i in $(seq 30); do HOST=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log | head -1 | sed 's#https://##'); [ -n "$HOST" ] && break; grep -q 'provisioning failed' tunnel.log && break; sleep 2; done
+            [ -n "$HOST" ] && break; cat tunnel.log; kill %1 2>/dev/null || true; sleep $((try * 20))
+          done
+          if [ -z "$HOST" ]; then
+            ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -R 80:127.0.0.1:8080 nokey@localhost.run -- --output json > tunnel.log 2>&1 &
+            for i in $(seq 30); do HOST=$(grep -o '"address": *"[a-z0-9.-]*"' tunnel.log | head -1 | sed 's/.*"\([^"]*\)"$/\1/'); [ -n "$HOST" ] && break; sleep 2; done
+          fi
+          [ -n "$HOST" ] || { cat tunnel.log; exit 1; }
+          echo "tunnel host: $HOST"
+          SELLER=$(node "$GITHUB_WORKSPACE/src/cli.mjs" id --key seller.id)
+          BUYER=$(node "$GITHUB_WORKSPACE/src/cli.mjs" id --key buyer.id)
+          node "$GITHUB_WORKSPACE/src/cli.mjs" serve --key seller.id --bind 127.0.0.1:8080 --offer 3 \
+            --public-url "https://$HOST:443" --peer "$BUYER@http://127.0.0.1:8081" \
+            --pay base-sepolia --pay-token "$TOKEN" --pay-wallet seller.evmkey --pay-journal journal.sqlite \
+            --pay-rpc "$RPC" --pay-rpc2 "$RPC2" > serve.log 2>&1 &
+          for i in $(seq 90); do curl -fsS -o /dev/null "https://$HOST/v1/listings" -w '%{http_code}\n' && break || sleep 5; done
+          mkdir -p "$RUNNER_TEMP/out" && echo "$SELLER@https://$HOST:443" > "$RUNNER_TEMP/out/seller-peer.txt"
+          echo "SELLER_PEER=$SELLER@https://$HOST:443"
+          echo "SERVE_LOG=$RUNNER_TEMP/k/serve.log" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seller-peer
+          path: ${{ runner.temp }}/out/seller-peer.txt
+      - name: Wait for the payment to finalize on chain
+        run: |
+          for i in $(seq 240); do grep -q '"payment-finalized"' "$SERVE_LOG" && break; sleep 10; done
+          grep '"status":"payment' "$SERVE_LOG" || true
+          grep -q '"payment-finalized"' "$SERVE_LOG"
+
+  buyer:
+    needs: [setup, funds]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: integration/testnet-payment
+      - name: Find the seller's public URL
+        run: |
+          for i in $(seq 120); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name=="seller-peer")] | length')
+            [ "$n" = 1 ] && break; sleep 10
+          done
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n seller-peer -D "$RUNNER_TEMP/in"
+          echo "SELLER_PEER=$(cat "$RUNNER_TEMP/in/seller-peer.txt")" >> "$GITHUB_ENV"
+      - name: Buy one paid job over the Internet
+        run: |
+          mkdir -p "$RUNNER_TEMP/k" && cd "$RUNNER_TEMP/k" && echo '${{ needs.setup.outputs.keys }}' | base64 -d | tar xz
+          SELLER=${SELLER_PEER%%@*}
+          echo "buyer public IP: $(curl -fsS https://api.ipify.org || echo unknown); seller: $SELLER_PEER"
+          node "$GITHUB_WORKSPACE/src/cli.mjs" serve --key buyer.id --bind 127.0.0.1:8081 \
+            --peer "$SELLER_PEER" "--peer-cert=$SELLER=public" > node.log 2>&1 &
+          for i in $(seq 60); do
+            node "$GITHUB_WORKSPACE/src/cli.mjs" list --node http://127.0.0.1:8081 2>/dev/null | grep -q "$SELLER" && break; sleep 5
+          done
+          node "$GITHUB_WORKSPACE/src/cli.mjs" buy --node http://127.0.0.1:8081 --key buyer.id --cap 4 \
+            --prompt 'hello across the Internet' --peer "$SELLER_PEER" "--peer-cert=$SELLER=public" \
+            --pay base-sepolia --pay-token "$TOKEN" --pay-wallet buyer.evmkey --pay-max 3000 | tee buy.out
+          tail -1 buy.out | grep -q receipt

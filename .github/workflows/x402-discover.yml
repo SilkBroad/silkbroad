@@ -1,0 +1,77 @@
+# Which existing x402 services could we resell on SilkBroad? (#280) Reads the public x402 discovery list and keeps
+# endpoints paid in Base mainnet USDC at most $0.05 a call. On demand; the table is in the run summary and artifact.
+# With `register ORIGIN` it lists our origin on x402scan.com instead (scripts/x402scan-register.mjs).
+# With `demand DAYS` it prints the x402 origins with the most paying wallets on Base (scripts/x402-demand.mjs).
+# With `agent402 ORIGIN` it registers our origin in the agent402.tools index (scripts/agent402-register.mjs).
+# With `listed TEXT` it prints the PayAI/CDP Bazaar entries whose URL contains TEXT (scripts/x402-listed.mjs).
+# With the `terms` input it instead prints the home page and terms pages of the given hosts to the job log.
+name: x402-discover
+on:
+  workflow_dispatch:
+    inputs:
+      terms:
+        description: Hosts whose terms to print, or host/path URLs to print as is (space separated); empty = list candidates
+        required: false
+        default: ''
+      register:
+        description: Origin to list on x402scan.com (e.g. https://node.example.com); add " --check" for a dry run
+        required: false
+        default: ''
+      agent402:
+        description: Origin to register in the agent402.tools index (e.g. https://node.example.com); empty = skip
+        required: false
+        default: ''
+      listed:
+        description: Text to find in facilitator Bazaar lists (PayAI, CDP), e.g. node.example.com; empty = skip
+        required: false
+        default: ''
+      demand:
+        description: Days of x402scan payment stats to rank origins by paying wallets (e.g. 7); empty = skip
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read upstream terms
+        if: inputs.terms != ''
+        env:
+          HOSTS: ${{ inputs.terms }}
+        run: node scripts/x402-terms.mjs $HOSTS
+      - name: Register on x402scan
+        if: inputs.register != ''
+        env:
+          REGISTER: ${{ inputs.register }}
+        run: node scripts/x402scan-register.mjs $REGISTER
+      - name: Register on agent402.tools
+        if: inputs.agent402 != ''
+        env:
+          ORIGIN: ${{ inputs.agent402 }}
+        run: node scripts/agent402-register.mjs "$ORIGIN"
+      - name: Find our resources in facilitator Bazaars
+        if: inputs.listed != ''
+        env:
+          MATCH: ${{ inputs.listed }}
+        run: node scripts/x402-listed.mjs "$MATCH" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Rank origins by paying wallets
+        if: inputs.demand != ''
+        env:
+          DAYS: ${{ inputs.demand }}
+        run: |
+          node scripts/x402-demand.mjs --days "$DAYS" --limit 50 | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/x402-demand.mjs --days "$DAYS" --limit 30 --sort total_amount | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: List candidates
+        if: inputs.terms == '' && inputs.register == '' && inputs.demand == '' && inputs.listed == '' && inputs.agent402 == ''
+        run: node scripts/x402-discover.mjs --max-atoms 50000 --markdown --json-out candidates.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: inputs.terms == '' && inputs.register == '' && inputs.demand == '' && inputs.listed == '' && inputs.agent402 == ''
+        with:
+          name: x402-candidates
+          path: candidates.json

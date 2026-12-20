@@ -1,0 +1,60 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Root tests
+        run: npm test
+      - name: Five-minute stream on an offer with maxSeconds
+        run: SILKBROAD_LONG_STREAM_S=300 node --test test/long-stream.test.mjs
+      - name: Buyer and seller in two network namespaces
+        run: sudo env "PATH=$PATH" node --test test/two-netns.test.mjs
+      - name: Testnet payment package tests
+        working-directory: integration/testnet-payment
+        run: |
+          npm ci
+          npm test
+      - name: MCP SDK client against silkbroad mcp
+        working-directory: integration/mcp-sdk
+        run: |
+          npm ci
+          npm test
+      - name: Peer transport over libp2p
+        working-directory: integration/peer-transport
+        run: |
+          # ws-checks.mjs stands in for a TLS tunnel on port 443
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0
+          npm ci
+          npm test
+      - name: Node image for deploy/k3s
+        run: |
+          docker build -f deploy/k3s/Dockerfile -t silkbroad:ci .
+          docker run --rm silkbroad:ci keygen --out /tmp/node.key
+          scripts/image-x402-smoke.sh silkbroad:ci
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks over the full history
+        run: |
+          v=8.30.1
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz" | tar xz gitleaks
+          ./gitleaks git --log-opts="--all" -c .gitleaks.toml --redact .

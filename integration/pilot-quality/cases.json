@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "fixture": "support-routing-synthetic-v1",
+  "source": "authored-synthetic-no-customer-data",
+  "cases": [
+    {
+      "id": "route-01",
+      "ticket": "My invoice lists the same monthly subscription charge twice."
+    },
+    {
+      "id": "route-02",
+      "ticket": "The total on my invoice adds the same tax amount twice."
+    },
+    {
+      "id": "route-03",
+      "ticket": "The desktop app crashes each time I export a report to CSV."
+    },
+    {
+      "id": "route-04",
+      "ticket": "File uploads stop at 40 percent and show error E17."
+    },
+    {
+      "id": "route-05",
+      "ticket": "I forgot my password and cannot sign in to my account."
+    },
+    {
+      "id": "route-06",
+      "ticket": "Please change the email address I use to sign in."
+    },
+    {
+      "id": "route-07",
+      "ticket": "I cannot sign in, and a charge looks wrong. I cannot tell which issue needs help first."
+    },
+    {
+      "id": "route-08",
+      "ticket": "Something is wrong with my service. Can someone help?"
+    }
+  ]
+}

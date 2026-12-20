@@ -1,0 +1,81 @@
+name: site
+
+# Builds the landing page and docs from site/ and the repository's Markdown.
+# On main it also publishes the site image ghcr.io/silkbroad/silkbroad-site (amd64 + arm64, tags main and
+# main-<commit>-<run number> for Flux), which the home cluster serves behind the tunnel (#280).
+# Deploys to GitHub Pages only once the repository is public (free plan), see issue #16.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['site/**', 'docs/**', '*.md', 'integration/*/README.md', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build site
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: site/_site
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/silkbroad/silkbroad-site
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check
+        run: |
+          docker buildx create --use --name multi
+          docker buildx build -f site/Dockerfile --platform linux/amd64 --load -t site:check .
+          docker run -d --rm --name site -p 8080:8080 site:check
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ | grep -q SilkBroad
+          curl -fsS http://127.0.0.1:8080/site/ | grep -q SilkBroad
+          curl -fsS http://127.0.0.1:8080/site/docs/index.html | grep -q SilkBroad
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/site)" = 301
+          docker stop site
+      - name: Push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx build -f site/Dockerfile --platform linux/amd64,linux/arm64 --push \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.licenses=Apache-2.0 \
+            -t "$IMAGE:main" -t "$IMAGE:main-${GITHUB_SHA::12}-${{ github.run_number }}" .
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Enable Pages if needed and deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

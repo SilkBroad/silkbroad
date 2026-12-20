@@ -1,0 +1,45 @@
+{
+  "kind": "synthetic-selftest",
+  "results": [
+    {
+      "seller": "seller-a",
+      "caseId": "route-01",
+      "output": "{\"queue\":\"billing\",\"reason\":\"The invoice repeats the same subscription charge.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-02",
+      "output": "{\"queue\":\"billing\",\"reason\":\"The invoice adds the same tax twice.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-03",
+      "output": "{\"queue\":\"technical\",\"reason\":\"The app crashes during CSV report export.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-04",
+      "output": "{\"queue\":\"technical\",\"reason\":\"Uploads stop at 40 percent with error E17.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-05",
+      "output": "{\"queue\":\"account\",\"reason\":\"The user forgot a password and cannot sign in.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-06",
+      "output": "{\"queue\":\"account\",\"reason\":\"The user wants to change their sign in email.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-07",
+      "output": "{\"queue\":\"review\",\"reason\":\"The ticket includes sign in trouble and a questioned charge.\"}"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-08",
+      "output": "{\"queue\":\"review\",\"reason\":\"The ticket gives no specific problem details.\"}"
+    }
+  ]
+}

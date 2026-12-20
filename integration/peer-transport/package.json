@@ -1,0 +1,29 @@
+{
+  "name": "silkbroad-peer-transport",
+  "license": "Apache-2.0",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test checks.mjs gossip-checks.mjs ws-checks.mjs tunnel-checks.mjs netsim-checks.mjs",
+    "netsim": "node netsim.mjs --nodes 10000",
+    "smoke": "node smoke.mjs --run"
+  },
+  "dependencies": {
+    "@libp2p/circuit-relay-v2": "4.2.19",
+    "@libp2p/crypto": "5.2.1",
+    "@libp2p/dcutr": "3.0.34",
+    "@libp2p/gossipsub": "17.2.6",
+    "@libp2p/identify": "4.1.20",
+    "@libp2p/noise": "17.0.10",
+    "@libp2p/peer-id": "6.0.19",
+    "@libp2p/tcp": "11.0.34",
+    "@libp2p/websockets": "10.1.29",
+    "@libp2p/yamux": "8.0.10",
+    "@multiformats/multiaddr": "13.0.3",
+    "libp2p": "3.5.4"
+  }
+}

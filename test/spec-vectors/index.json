@@ -1,0 +1,271 @@
+{
+  "now": 1765700010,
+  "keys": {
+    "seller": "XJBXWleGeJbAzGx_8oQK2NdPrTS8qcqtzcf5e9vI-gw",
+    "buyer": "BRoI99Y0_vR_hzSIUEvrZyTw5dqvgnJN1-vGOUcgBaI",
+    "reviewer": "THIFCmn_MZrxC9GIX_614v_5bPaxQBRwReUOU2EwFlg",
+    "curator": "aMct1QHZuvYgX9eO6K1IshDHierLhrmUCMVxc1ICzbE",
+    "relay": "1yzFPz2B_Xw2ymkYJKjDhbTrOESHprWHRObrNXXGsMw"
+  },
+  "protocols": {
+    "job": "/silkbroad/job/1.0.0",
+    "tunnel": "/silkbroad/tunnel/1.0.0",
+    "claim": "/silkbroad/claim/1.0.0",
+    "deprecated": {
+      "/silkbroad/signed-inference/1.0.0": {
+        "use": "/silkbroad/job/1.0.0",
+        "until": "v1.2"
+      }
+    }
+  },
+  "valid": [
+    {
+      "file": "valid/01-listing-offer-fixed.json",
+      "kind": "listing",
+      "id": "ae3594b4a9759071118223fee68f5849c540c7f3d01d7aff25c0f0e69b6b7464",
+      "limit": 8192,
+      "note": "Fixed-price offer"
+    },
+    {
+      "file": "valid/02-listing-offer-metered.json",
+      "kind": "listing",
+      "id": "aa5cd1fb8eb5f494c940ab98e5a27c6bef01a08cb96cb22a38c5e2c661a19bb9",
+      "limit": 8192,
+      "note": "Metered offer, per unit:token"
+    },
+    {
+      "file": "valid/03-listing-bid.json",
+      "kind": "listing",
+      "id": "9318efee47867490d5f6f722f76f8ca9a338e9388b7c52eadc8e3ac2de412ccc",
+      "limit": 8192,
+      "note": "Bid (advertised demand)"
+    },
+    {
+      "file": "valid/04-job-inline.json",
+      "kind": "job",
+      "id": "d8d64d40f18e536ae0340975082ec91ceaf3947b9d366e5803c0acb3214c97c6",
+      "limit": 8192,
+      "note": "Job with inline input for the metered offer"
+    },
+    {
+      "file": "valid/05-job-detached.json",
+      "kind": "job",
+      "id": "97e9d30ca6f5ed67777457309925554cf2b839bb8206dfd4a5fd4ff252ebcfa5",
+      "limit": 8192,
+      "note": "Job with detached input; inputHash = hash({\"prompt\":\"x\" repeated 5000 times})"
+    },
+    {
+      "file": "valid/06-chunk-0.json",
+      "kind": "chunk",
+      "id": "53440a421f58cebda58c1be26cd6fe6d8c1af4092afcc13290a9fdfc8d5c310a",
+      "limit": 8192,
+      "note": "Chunk 0 of the job-inline stream"
+    },
+    {
+      "file": "valid/07-chunk-1.json",
+      "kind": "chunk",
+      "id": "7268127b920be989b03f8c2d99207fcc1eb06f08af9effcb1e649e762c31b27e",
+      "limit": 8192,
+      "note": "Chunk 1 of the job-inline stream"
+    },
+    {
+      "file": "valid/08-chunk-2.json",
+      "kind": "chunk",
+      "id": "dab374d9742b0af23641c8c6bcf69ff520dedb892642cb516f19fd12f1357372",
+      "limit": 8192,
+      "note": "Chunk 2 of the job-inline stream"
+    },
+    {
+      "file": "valid/09-receipt-metered.json",
+      "kind": "receipt",
+      "id": "ddcbc530759f3c6bf32dd9013a29d52d6aca5e1bf91a77979012d8645e26c208",
+      "limit": 8192,
+      "note": "Receipt: 3 tokens x price 2 = 6 credits, cap 10"
+    },
+    {
+      "file": "valid/10-usage-session.json",
+      "kind": "usage",
+      "id": "3a15b7f2c132954f8dd52c391b5014833092b4706f89c67ec227b529d56a67cb",
+      "limit": 8192,
+      "note": "Interim session usage frame (shape only)"
+    },
+    {
+      "file": "valid/11-pass.json",
+      "kind": "pass",
+      "id": "73fb63b2560d068f89fc415fbe8043dad97236e20b165e627094ce69e059b005",
+      "limit": 8192,
+      "note": "Subscription pass for one hour"
+    },
+    {
+      "file": "valid/12-report-overcharged.json",
+      "kind": "report",
+      "id": "3229fa1b22d2e4b2b997e807ba4b90bef8b80628094a147b6f455f2171961ebc",
+      "limit": 32768,
+      "note": "Overcharged report carrying the disputed receipt"
+    },
+    {
+      "file": "valid/13-trust-list.json",
+      "kind": "trust-list",
+      "id": "cb9bdf232d2f0142f7ac5cae1becb98407e5be0f43a08175011e1ffdbdb8b6c3",
+      "limit": 8192,
+      "note": "Trust list"
+    },
+    {
+      "file": "valid/14-attestation.json",
+      "kind": "attestation",
+      "id": "af9fc17ad9cb88f4d9ae075ca7fea36f808433b4f0367a7390d3c1a25bdc20fd",
+      "limit": 8192,
+      "note": "Failed json-object-v1 review (\"Hi there!\" is not a JSON object)"
+    },
+    {
+      "file": "valid/15-listing-offer-tunnel.json",
+      "kind": "listing",
+      "id": "87db3de8565a4adb1101d7e2d00e7b88d26f600b3dc17066b404725a1d88fc5a",
+      "limit": 8192,
+      "note": "Tunnel offer, 1 credit per KiB relayed"
+    },
+    {
+      "file": "valid/16-job-tunnel.json",
+      "kind": "job",
+      "id": "eca6008e74c5186d26a040c485748035a693636ca737f82eb3795fc4a1da870e",
+      "limit": 8192,
+      "note": "Tunnel job to example.com:443, cap 64 KiB"
+    },
+    {
+      "file": "valid/17-receipt-tunnel.json",
+      "kind": "receipt",
+      "id": "bdd5c04895649e518f811ac60d3a5e3a5033c04a9281a457bf60fbed7490ada9",
+      "limit": 8192,
+      "note": "Tunnel receipt: 1,500 bytes up + 19 down = 2 KiB; outputHash covers the bytes sent down"
+    },
+    {
+      "file": "valid/18-listing-offer-routes.json",
+      "kind": "listing",
+      "id": "ac7c0b8f52398b554e93280ded897217712cf50dfdcb8714147afad3611a5799",
+      "limit": 8192,
+      "note": "Offer with libp2p routes (direct and via a relay): open admission over libp2p"
+    },
+    {
+      "file": "valid/19-listing-offer-subscription.json",
+      "kind": "listing",
+      "id": "672da8b90a5c6df1680ec56feecbf45c46f112603c00f595a60a3aad6108f911",
+      "limit": 8192,
+      "note": "Subscription offer: one-hour pass covering at most 100 jobs (fair use)"
+    },
+    {
+      "file": "valid/20-listing-offer-metered-paid.json",
+      "kind": "listing",
+      "id": "f1a81020aa22336297c232fb14a08d67788bbfe2ee93b53a089aa868af2e0391",
+      "limit": 8192,
+      "note": "Paid metered offer (per second): buyers pay from a deposit of at most 60,000 atoms"
+    },
+    {
+      "file": "valid/21-listing-offer-escrow.json",
+      "kind": "listing",
+      "id": "151e1c5335964d1774d547a389f1d3cbdcb14a29c6f5c47a6632b6e2e1e20156",
+      "limit": 8192,
+      "note": "Paid offer that also takes review escrow: one accepted reviewer, deadline at most one day"
+    },
+    {
+      "file": "valid/22-listing-offer-capacity.json",
+      "kind": "listing",
+      "id": "c6b54f38f8ef80126c705cc902f2a84b161f13426bf9c40a7c5e2730a4f929cc",
+      "limit": 8192,
+      "note": "Offer with capacity: at most 8 jobs at once and 500 more tokens for sale"
+    },
+    {
+      "file": "valid/23-listing-offer-claims.json",
+      "kind": "listing",
+      "id": "23a9f0aa7bccc5c1b3baf49dc7825b2c900e775b5ed0cff17d5b95d9a9c23ca2",
+      "limit": 8192,
+      "note": "Paid offer with a refund policy: full refunds on claims within 7 days of the job"
+    },
+    {
+      "file": "valid/24-job-paid.json",
+      "kind": "job",
+      "id": "9510fa614a0572ec194f1314d50a5cf3a92a063f6b7388a4b79849eea4e5eb66",
+      "limit": 8192,
+      "note": "Job for the paid offer, cap 3 credits (3,000 atoms)"
+    },
+    {
+      "file": "valid/25-receipt-paid.json",
+      "kind": "receipt",
+      "id": "97b7ad1c24063b2523a7260c2529cebbe6efa325b8ca7ea27700d5a1946cfbaa",
+      "limit": 8192,
+      "note": "Receipt of the paid job: output \"Sure!\", charged 3 credits"
+    },
+    {
+      "file": "valid/26-claim-wrong-output.json",
+      "kind": "claim",
+      "id": "56775b6e0352918ce67a4d48afe6f5cad8ceef4268a9ecfeb2c8b93a138fd695",
+      "limit": 32768,
+      "note": "Buyer claims wrong output and asks the full 3,000 atoms back"
+    },
+    {
+      "file": "valid/27-resolution-refunded.json",
+      "kind": "resolution",
+      "id": "c8ac57b258b7b8d6383a1f469bf85c737074e8d24836755b2df85006f41b0b45",
+      "limit": 8192,
+      "note": "Seller refunds 3,000 atoms on chain"
+    },
+    {
+      "file": "valid/28-claim-report-only.json",
+      "kind": "claim",
+      "id": "4e41a85ca51f0a41b354b597241878b6393188a19fd242a9a8202b1d19c1f28f",
+      "limit": 32768,
+      "note": "Report-only claim (refund 0) on the unpaid metered job"
+    },
+    {
+      "file": "valid/29-resolution-none.json",
+      "kind": "resolution",
+      "id": "a186b1b743925c05ade30f118861498dd7a3a2ae626ddf9b3129c60fa6767147",
+      "limit": 8192,
+      "note": "Seller answers with no refund"
+    },
+    {
+      "file": "valid/30-report-unresolved-claim.json",
+      "kind": "report",
+      "id": "c95984451c2e18711a893bc1cd50fa7519c7d33a17c4e865857cb12cd649c2cb",
+      "limit": 32768,
+      "note": "Report of a claim the seller answered with no refund, with the offer and the answer as evidence"
+    }
+  ],
+  "invalid": [
+    {
+      "file": "invalid/01-bad-signature.json",
+      "note": "Signature does not verify"
+    },
+    {
+      "file": "invalid/02-body-tampered.json",
+      "note": "Body changed after signing"
+    },
+    {
+      "file": "invalid/03-non-canonical-whitespace.json",
+      "note": "Same envelope with whitespace"
+    },
+    {
+      "file": "invalid/04-non-canonical-order.json",
+      "note": "Members not sorted"
+    },
+    {
+      "file": "invalid/05-wrong-version.json",
+      "note": "version 2"
+    },
+    {
+      "file": "invalid/06-unknown-kind.json",
+      "note": "Kind not in version 1"
+    },
+    {
+      "file": "invalid/07-extra-member.json",
+      "note": "Sixth envelope member"
+    },
+    {
+      "file": "invalid/08-short-key.json",
+      "note": "Public key not 32 bytes"
+    },
+    {
+      "file": "invalid/09-fraction.json",
+      "note": "Non-integer number"
+    }
+  ]
+}

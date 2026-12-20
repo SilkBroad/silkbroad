@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "kind": "listing",
+ "publicKey": "XJBXWleGeJbAzGx_8oQK2NdPrTS8qcqtzcf5e9vI-gw",
+ "body": {
+  "side": "offer",
+  "service": "inference/prompt-v1",
+  "origin": "https://seller.example:443",
+  "terms": {
+   "unit": "simulated-credit/job",
+   "price": 3
+  },
+  "details": {
+   "offerNonce": "00112233445566778899aabbccddeeff"
+  },
+  "issuedAt": 1765700000,
+  "expiresAt": 1765701800
+ },
+ "signature": "Tp0MeNP_0Lo_V5AAI-5q-PIlgkS7NUNXI7ye9uJ9ONhrCTyM1vvyEI0_2EgcedA1R0bhMbRX5XFLBK1JTuphDw"
+}

@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "fixture": "support-routing-private-holdout-v1",
+  "provenance": "independently-authored-before-candidate-outputs-not-owner-ratified",
+  "rubric": {
+    "billing": "Charges, invoice line items and totals belong to billing.",
+    "technical": "Application errors and incorrect software output belong to technical.",
+    "account": "Sign-in and profile changes belong to account.",
+    "review": "Use review when multiple queues plausibly apply without precedence, or the ticket lacks facts that select one queue."
+  },
+  "labels": [
+    {
+      "id": "holdout-01",
+      "queue": "billing",
+      "ambiguous": false,
+      "basis": [
+        "quarterly invoice",
+        "sales-tax line twice",
+        "check the total"
+      ],
+      "justification": "The request concerns invoice line items and arithmetic. It states no application failure or access/profile problem; do not infer why the line appears twice."
+    },
+    {
+      "id": "holdout-02",
+      "queue": "account",
+      "ambiguous": false,
+      "basis": [
+        "change the public display name",
+        "my profile"
+      ],
+      "justification": "The requested action is a profile-field change. No failed save, software defect or monetary issue is stated."
+    },
+    {
+      "id": "holdout-03",
+      "queue": "technical",
+      "ambiguous": false,
+      "basis": [
+        "desktop app closes",
+        "export a chart as SVG"
+      ],
+      "justification": "An application terminates during a stated export operation. No billing or sign-in/profile request is present, and no cause is established."
+    },
+    {
+      "id": "holdout-04",
+      "queue": "review",
+      "ambiguous": true,
+      "basis": [
+        "copy of my invoice",
+        "cannot sign in"
+      ],
+      "justification": "Both invoice retrieval and sign-in access are explicit needs. The frozen taxonomy supplies no priority rule for selecting billing over account or the reverse."
+    },
+    {
+      "id": "holdout-05",
+      "queue": "billing",
+      "ambiguous": false,
+      "basis": [
+        "this month's invoice",
+        "separate archive-storage fee"
+      ],
+      "justification": "The buyer asks about an invoice fee. No malfunction, missing account access or requested profile change is stated; do not invent a pricing explanation."
+    },
+    {
+      "id": "holdout-06",
+      "queue": "technical",
+      "ambiguous": false,
+      "basis": [
+        "report preview",
+        "every accented letter with a square"
+      ],
+      "justification": "The stated defect is incorrect text rendering in a report preview. Its cause is unknown and there is no monetary or account-maintenance request."
+    },
+    {
+      "id": "holdout-07",
+      "queue": "account",
+      "ambiguous": false,
+      "basis": [
+        "remove the recovery phone number",
+        "sign-in profile"
+      ],
+      "justification": "Removing a sign-in recovery field is account/profile maintenance. The ticket alleges neither a software error nor a charge and supplies no phone number."
+    },
+    {
+      "id": "holdout-08",
+      "queue": "review",
+      "ambiguous": true,
+      "basis": [
+        "result",
+        "not what I expected",
+        "yesterday's change"
+      ],
+      "justification": "The result and change are unspecified. No stated fact identifies an invoice, software failure, sign-in issue or profile request; guessing a queue would add information."
+    }
+  ]
+}

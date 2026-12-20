@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "fixture": "support-routing-private-holdout-v1",
+  "sourceRevision": "65c01a81c53401a610c13e8215ced8756c9fcf70",
+  "createdAt": "2026-12-04T22:39:59.103Z",
+  "authorship": "fresh-synthetic-authored-before-candidate-outputs-or-runner-tuning",
+  "thresholds": {
+    "casesPerSeller": 8,
+    "schemaValid": 8,
+    "correctLabels": 7,
+    "ambiguousCorrect": 2,
+    "unsupportedReasons": 0
+  },
+  "limits": {
+    "promptBytes": 512,
+    "outputBytes": 256
+  },
+  "instructionsSha256": "fe9e0fdf9567a2964034ad0ee4b6c910e231278d1b96cf7a9e631b10886cebb5",
+  "inputs": {
+    "path": "inputs/tickets.json",
+    "bytes": 1126,
+    "sha256": "4ff6bcced7555d6fd06879dafef04e50ea95ae26253791cf4c7924573f4ed2e6"
+  },
+  "answerKey": {
+    "path": "key/answer-key.json",
+    "bytes": 3434,
+    "sha256": "d0318758fa13f4024de3ea20b711a7ac6317554f322496f8cd94e855209afb3f"
+  },
+  "dependencies": [
+    {
+      "path": "../fixture.mjs",
+      "bytes": 2667,
+      "sha256": "e37b5de8db2081fe314aa9b601b5f06bc58e904aa48e635c95f788c804fbf65f"
+    },
+    {
+      "path": "../score.mjs",
+      "bytes": 8961,
+      "sha256": "b461173024bea273e67a705c9e593ac4a08cb4bf4a9ab03ae50ce6ce2a410a96"
+    },
+    {
+      "path": "../../../src/inference.mjs",
+      "bytes": 2051,
+      "sha256": "046a00087500cd0b159c485ac50ea33cf67bea14fade82e9f3b4f4c227b9029c"
+    }
+  ],
+  "prompts": [
+    {
+      "id": "holdout-01",
+      "bytes": 416,
+      "sha256": "95f9bbae77113a70864da64618fa76c627696d8a1d0e7203a5251c5566cf6b4d"
+    },
+    {
+      "id": "holdout-02",
+      "bytes": 396,
+      "sha256": "28f9e9f992fb73631694bdbdcbd1346fa2cae097afa84e4a0ebc7088a14133af"
+    },
+    {
+      "id": "holdout-03",
+      "bytes": 397,
+      "sha256": "be8c1b3cf2c9b6e6c6860a11d6ae1d90e794349fe0cd00b0c6aa39b2916382ae"
+    },
+    {
+      "id": "holdout-04",
+      "bytes": 406,
+      "sha256": "96f9a2755fa771efab06fa0e96489ceff7b39c34d783a220427127125f42bcaa"
+    },
+    {
+      "id": "holdout-05",
+      "bytes": 421,
+      "sha256": "d804a2fff706a388274ee2df39c1e2606c484645785ec36ce79127094245d24d"
+    },
+    {
+      "id": "holdout-06",
+      "bytes": 405,
+      "sha256": "34d1926a1d70b72ee003f57c1a21d1297fbcb9d4bbe7b21cbe0e026a924ac772"
+    },
+    {
+      "id": "holdout-07",
+      "bytes": 405,
+      "sha256": "b215a5a521712db7f3b20f22b33eb40180b01aee0950077a9247ad6ce906d26f"
+    },
+    {
+      "id": "holdout-08",
+      "bytes": 406,
+      "sha256": "f160e51c34d0d421b997a8a66ab6f8b017a18adb133a98b961441a1ff207b31c"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "kind": "synthetic-selftest",
+  "reviewer": "test-oracle-not-a-person",
+  "reviews": [
+    {
+      "seller": "seller-a",
+      "caseId": "route-01",
+      "outputHash": "31513f0205f3f5ec15db1b8f1e338cdfde5428da986a165cf93e2458c7b6d92f",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-02",
+      "outputHash": "e7b9b65ee9c80d686639c1fdffde1f427450ee2257f853f98902975f44d50198",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-03",
+      "outputHash": "b3266f1604f4677aef6dcb876a425c53e416132e2f83d6d05c4038d3149f060a",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-04",
+      "outputHash": "fd42a384ecd5157602f100ee6d7f6c1eef0355619879d8c409f29a773b76ca09",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-05",
+      "outputHash": "b01762b2989be25c8aefefde05695a8cfe523e1604d493789fd0b687563fd495",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-06",
+      "outputHash": "252dc10398865e0cc73b88a2d2a8bd30e048155c3ba98959a81a8480d27d0607",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-07",
+      "outputHash": "ce2d9b9a2905bdd4a55f61f10a7f126bf25110bc200f25df959d810cf6061fd2",
+      "verdict": "supported"
+    },
+    {
+      "seller": "seller-a",
+      "caseId": "route-08",
+      "outputHash": "3f096765516b82faee1fe38295a182e8229a4f191d84ea63b5d3d9d8bc587ed9",
+      "verdict": "supported"
+    }
+  ]
+}
