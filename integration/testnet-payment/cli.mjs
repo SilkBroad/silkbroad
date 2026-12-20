@@ -1,6 +1,6 @@
 // CLI glue for `serve --pay` and `buy --pay`, loaded by src/cli.mjs only when --pay is given,
 // so the root package stays dependency-free. Test networks and our own test token by default; Base mainnet USDC
-// only with an explicit --pay-mainnet (#280), and never for review escrows.
+// only with an explicit --pay-mainnet, and never for review escrows.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createPublicClient, getAddress, http, recoverTypedDataAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -75,7 +75,7 @@ export function servePayment({ network, token, walletFile, journalFile, rpc, rpc
   return { hook: settleFirst ? settledFirst(hook, settle, log) : hook, tunnelHook: deposits, journal, payTo: details.payTo, settle };
 }
 
-// Resale without float (#280): the buyer's payment lands in our wallet before the job runs, so an upstream we pay
+// Resale without float: the buyer's payment lands in our wallet before the job runs, so an upstream we pay
 // per call is paid from the buyer's money, never from our own. A job that then fails is refunded in full.
 export function settledFirst(hook, settle, log = () => {}) {
   return {
@@ -207,7 +207,7 @@ export async function escrowOutcomes({ escrows, rpc, pub = createPublicClient({ 
   return outcomes;
 }
 
-// `silkbroad x402` (#280): a plain x402 HTTP endpoint in front of one connector, priced at `atoms` per call.
+// `silkbroad x402`: a plain x402 HTTP endpoint in front of one connector, priced at `atoms` per call.
 // With rpc, the payer's balance is checked before each job and delivered calls are settled on chain in the background.
 export async function serveX402({ network, token, walletFile, journalFile, rpc, rpc2, mainnet, connector, atoms, bind, resourceUrl, description, inputSchema, outputSchema, inputExample, facilitator, log }) {
   const { chainId, token: address, name, version, mainnet: real } = resolve(network, token, mainnet);

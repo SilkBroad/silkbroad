@@ -1,4 +1,4 @@
-// pay-once.mjs (#307): capped ETH->USDC swap, then one paid x402 call. Fakes stand in for the chain and the endpoint.
+// pay-once.mjs: capped ETH->USDC swap, then one paid x402 call. Fakes stand in for the chain and the endpoint.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';

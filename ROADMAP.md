@@ -18,6 +18,8 @@ The live roadmap is the [GitHub milestones](https://github.com/SilkBroad/silkbro
 
 ## Status
 
+Issue and PR numbers in this section refer to the project's earlier, private tracker.
+
 - A done. B done: a seller served one job from Anthropic's API (claude-haiku-4-5, upstream cost plus 20% margin) with a verified signed receipt on 2026-12-17 (#10).
 - C done: two GitHub runners on separate hosts traded one paid job through a public tunnel, settled on Base Sepolia in [tx 0x480f…1d067](https://sepolia.basescan.org/tx/0x480f2227e643c625261fca0d7b65cf6a0c052e6d24516a2212c0d65112c1d067) (block 70312469, run [48762287974](https://github.com/SilkBroad/silkbroad/actions/runs/48762287974)). Rerun with `.github/workflows/internet-trade.yml`.
 - D: README rewritten and old gate and evidence docs archived (#15). Public site: #16.

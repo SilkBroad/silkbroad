@@ -591,7 +591,7 @@ function fakeChain({ chainId, token, latencyMs = 0 }) {
   let head = 0n, finalized = 0n, writes = 0, revert = false, calls = 0;
   const opened = [];
   // ReviewEscrow.open(terms, authorization) moves the buyer's authorization into the escrow contract.
-  // A plain transfer(to, value) (a refund, #280) moves the sender's own tokens: no authorization nonce.
+  // A plain transfer(to, value) (a refund) moves the sender's own tokens: no authorization nonce.
   const transfer = ({ functionName, address, args, account }) => functionName === 'open'
     ? [args[0].buyer, address, args[0].value, 0n, args[1].validBefore, escrowIdOf(args[0])]
     : functionName === 'transfer' ? [account.address, args[0], args[1], 0n, 0n, 'transfer:' + head] : args;
@@ -769,7 +769,7 @@ test('settler keeps up with 500 paid jobs over a 150 ms RPC', async () => {
   journal.close();
 });
 
-test('Base mainnet (#280): real USDC only with --pay-mainnet, never for escrows, domain checked on chain', async t => {
+test('Base mainnet: real USDC only with --pay-mainnet, never for escrows, domain checked on chain', async t => {
   const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
   assert.throws(() => resolve('base', usdc), /add --pay-mainnet/);
   assert.deepEqual(resolve('base', usdc.toLowerCase(), true), { chainId: 8453, token: usdc, mainnet: true, name: 'USD Coin', version: '2' });
@@ -787,7 +787,7 @@ test('Base mainnet (#280): real USDC only with --pay-mainnet, never for escrows,
   assert.throws(() => servePayment({ ...base, journalFile, escrow: { contract: payee.address, reviewers: [payee.address], maxSeconds: 60 } }),
     /only on test networks/);
   assert.ok(buyPayment({ ...base, maxAtoms: 2000 }));
-  // Resale settles before the job (#280): it needs a settler (--pay-rpc) and one plain payment per job.
+  // Resale settles before the job: it needs a settler (--pay-rpc) and one plain payment per job.
   assert.throws(() => servePayment({ ...base, journalFile, settleFirst: true }), /needs --pay-rpc/);
   assert.throws(() => servePayment({ ...base, journalFile, rpc: 'http://127.0.0.1:9', settleFirst: true, prepayJobs: 5 }), /no --per, --pay-batch/);
   const served = servePayment({ ...base, journalFile });

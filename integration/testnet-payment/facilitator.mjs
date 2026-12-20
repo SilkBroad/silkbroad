@@ -1,4 +1,4 @@
-// x402 facilitator client (#280, #302): optional for `silkbroad x402 --facilitator URL|cdp`. Self-settling stays the
+// x402 facilitator client: optional for `silkbroad x402 --facilitator URL|cdp`. Self-settling stays the
 // default. A facilitator verifies a buyer's payment and submits it on chain; the Coinbase (CDP) one is also how an
 // endpoint gets listed in the Bazaar (it indexes the bazaar extension of the first call it settles).
 import { createPrivateKey, randomBytes, sign } from 'node:crypto';

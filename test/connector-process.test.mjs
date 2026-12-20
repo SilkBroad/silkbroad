@@ -270,7 +270,7 @@ test('serve: a tunnel connector needs --tunnel-price, and --tunnel-price needs a
     /--tunnel-price needs --tunnel-allow or a connector with delivery "tunnel"/);
 });
 
-test('serve --connector-offers signs one per-job offer per HTTP connector, each at its own price (#280)', async t => {
+test('serve --connector-offers signs one per-job offer per HTTP connector, each at its own price', async t => {
   // One server, a tier per price under /tier/N, like the x402 resale connector's ladder.
   const routes = {};
   for (const n of [2, 3]) {

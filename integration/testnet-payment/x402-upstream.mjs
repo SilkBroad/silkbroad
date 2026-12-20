@@ -1,4 +1,4 @@
-// Resell an existing x402 endpoint as a SilkBroad offer (#280: fill SilkBroad with existing x402 supply).
+// Resell an existing x402 endpoint as a SilkBroad offer (fill SilkBroad with existing x402 supply).
 // payX402 is a small x402 client for the "exact" EVM scheme: POST (or GET), read the 402 requirements, sign an EIP-3009
 // TransferWithAuthorization for one acceptable option, retry with PAYMENT-SIGNATURE. x402UpstreamConnector wraps it
 // in the connector contract, so `serve --resell-x402 URL` sells the upstream per call. The seller's wallet pays the

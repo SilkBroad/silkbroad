@@ -1,4 +1,4 @@
-// Is our x402 resource listed in a facilitator's Bazaar? (#280) Pages through each facilitator's public
+// Is our x402 resource listed in a facilitator's Bazaar? Pages through each facilitator's public
 // `/discovery/resources` list and prints the entries whose resource URL contains the given text.
 // Usage: node scripts/x402-listed.mjs MATCH [DISCOVERY_URL...]   (default: PayAI and Coinbase CDP)
 import { pathToFileURL } from 'node:url';

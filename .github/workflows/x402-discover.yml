@@ -1,4 +1,4 @@
-# Which existing x402 services could we resell on SilkBroad? (#280) Reads the public x402 discovery list and keeps
+# Which existing x402 services could we resell on SilkBroad? Reads the public x402 discovery list and keeps
 # endpoints paid in Base mainnet USDC at most $0.05 a call. On demand; the table is in the run summary and artifact.
 # With `register ORIGIN` it lists our origin on x402scan.com instead (scripts/x402scan-register.mjs).
 # With `demand DAYS` it prints the x402 origins with the most paying wallets on Base (scripts/x402-demand.mjs).

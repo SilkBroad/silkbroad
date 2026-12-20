@@ -26,7 +26,7 @@ async function pool(items, limit, fn) {
   return out;
 }
 
-// domain { name, version } (mainnet, #280): checked against the token's own name() and version() before the first
+// domain { name, version } (mainnet): checked against the token's own name() and version() before the first
 // submission, so a wrong EIP-712 domain fails loudly instead of every authorization reverting.
 export function settler({ journal, account, chainId, token, pub, others = [], wallet, log = () => {}, concurrency = 32, domain }) {
   const address = getAddress(token);
@@ -131,7 +131,7 @@ export function settler({ journal, account, chainId, token, pub, others = [], wa
     }
   }
 
-  // Resale without float (#280): sends one at a time, so the wallet's nonces never collide between these sends.
+  // Resale without float: sends one at a time, so the wallet's nonces never collide between these sends.
   let queue = Promise.resolve();
   const serial = fn => { const next = queue.then(fn, fn); queue = next.catch(() => {}); return next; };
   const prepaid = new Map(); // jobId -> tx hash of a payment settled before delivery

@@ -1,4 +1,4 @@
-// Two-way sync (#280): list our x402 origin in the agent402.tools index. Its registration is one public POST
+// Two-way sync: list our x402 origin in the agent402.tools index. Its registration is one public POST
 // (no account, no review queue); its crawler reads the origin's /.well-known/x402 manifest and re-probes the 402s
 // every 30 minutes, and its router may pay a Base seller with no settlement history under a small per-call ceiling.
 // Usage: node scripts/agent402-register.mjs ORIGIN

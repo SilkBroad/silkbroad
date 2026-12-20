@@ -1,4 +1,4 @@
-// x402 facilitator mode (#302): CDP bearer tokens, the facilitator client, and `x402 --facilitator` (verify before the
+// x402 facilitator mode: CDP bearer tokens, the facilitator client, and `x402 --facilitator` (verify before the
 // job, settle before the output, Bazaar extension in the 402). The facilitator is a local fake; nothing leaves the host.
 import assert from 'node:assert/strict';
 import { createPublicKey, generateKeyPairSync, randomBytes, verify } from 'node:crypto';
