@@ -3,6 +3,7 @@
 The landing page (`index.html`, `style.css`, `main.js`), the catalog page (`catalog.html` from `build.mjs`, `catalog.js`,
 `catalog-core.js`: searches the entry node's live `/x402-resale/catalog.json` from the same origin) and the documentation, which `build.mjs` renders from the
 repository's own Markdown (`README.md`, `docs/`, `ROADMAP.md`, and a few integration READMEs) so docs never fork.
+`discovery.mjs` adds `robots.txt`, `sitemap.xml` and `llms.txt` so crawlers and agents find the catalog without JavaScript.
 
 ```sh
 cd site
