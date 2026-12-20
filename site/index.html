@@ -26,6 +26,7 @@
         <a href="#how">How it works</a>
         <a href="#features">Features</a>
         <a href="#quickstart">Quickstart</a>
+        <a href="catalog.html">Catalog</a>
         <a href="docs/index.html">Docs</a>
         <a href="#status">Status</a>
       </nav>
@@ -41,8 +42,8 @@
     <section class="hero">
       <canvas id="mesh" aria-hidden="true"></canvas>
       <div class="wrap hero-inner">
-        <a class="pill reveal" href="#status">
-          <span class="dot"></span> Working prototype on Base Sepolia testnet
+        <a class="pill reveal" href="catalog.html">
+          <span class="dot"></span> Live on Base mainnet: browse the x402 APIs on sale
           <span class="pill-arrow">&rarr;</span>
         </a>
         <h1 class="reveal">
@@ -55,7 +56,8 @@
           No account. No token. No middleman.
         </p>
         <div class="cta reveal">
-          <a class="btn btn-primary" href="#quickstart">Start in five minutes</a>
+          <a class="btn btn-primary" href="catalog.html">Browse the catalog</a>
+          <a class="btn btn-ghost" href="#quickstart">Start in five minutes</a>
           <a class="btn btn-ghost" href="docs/index.html">Read the docs</a>
         </div>
 
@@ -216,7 +218,7 @@ node src/cli.mjs serve --key seller.key \
       <div class="wrap">
         <p class="eyebrow">Status</p>
         <h2>Shipping in the open.</h2>
-        <p class="sub">SilkBroad runs on test networks with test tokens only. Here is what has been proven so far.</p>
+        <p class="sub">The entry node sells on Base mainnet; most of the protocol is still exercised on test networks. Here is what has been proven so far.</p>
         <div class="timeline">
           <div class="tl done reveal"><span class="tl-dot"></span><div><h3>Signed peer protocol</h3><p>Independently keyed nodes exchange offers, bids, jobs, streamed chunks and receipts.</p></div></div>
           <div class="tl done reveal"><span class="tl-dot"></span><div><h3>First on-chain payment</h3><p>A job paid with an EIP-3009 authorization on Base Sepolia. <a href="https://sepolia.basescan.org/tx/0x480f2227e643c625261fca0d7b65cf6a0c052e6d24516a2212c0d65112c1d067">View the transaction</a>.</p></div></div>
@@ -247,7 +249,7 @@ node src/cli.mjs serve --key seller.key \
       <div class="brand">
         <img src="favicon.svg" alt="" width="24" height="24"><span>SilkBroad</span>
       </div>
-      <p class="fine">Test networks and test tokens only. Do not use real funds. Signatures prove which key sent a message, not identity or answer quality. Prompts reach the seller in plaintext.</p>
+      <p class="fine">Early software. Catalog offers are paid in real USDC on Base mainnet: buy with a wallet that holds only what you can afford to lose. Signatures prove which key sent a message, not identity or answer quality. Inputs reach the seller and the upstream service in plaintext.</p>
       <nav class="footer-links" aria-label="Footer">
         <a href="https://github.com/SilkBroad/silkbroad">GitHub</a>
         <a href="docs/index.html">Docs</a>
