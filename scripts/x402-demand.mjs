@@ -1,4 +1,4 @@
-// Where do outside x402 buyers spend? (#280) Reads x402scan.com's public seller stats (public.sellers.bazaar.list:
+// Where do outside x402 buyers spend? Reads x402scan.com's public seller stats (public.sellers.bazaar.list:
 // origins grouped from on-chain x402 payments) and prints the top origins by distinct paying wallets, so we list
 // supply people already pay for. Usage: node scripts/x402-demand.mjs [--days 7] [--chain base] [--limit 40]
 import { pathToFileURL } from 'node:url';

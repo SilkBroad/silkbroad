@@ -2,8 +2,8 @@ name: site
 
 # Builds the landing page and docs from site/ and the repository's Markdown.
 # On main it also publishes the site image ghcr.io/silkbroad/silkbroad-site (amd64 + arm64, tags main and
-# main-<commit>-<run number> for Flux), which the home cluster serves behind the tunnel (#280).
-# Deploys to GitHub Pages only once the repository is public (free plan), see issue #16.
+# main-<commit>-<unix time> for Flux), which a cluster can serve behind a tunnel.
+# Deploys to GitHub Pages only once the repository is public (free plan), see issue #1.
 on:
   push:
     branches: [main]
@@ -63,7 +63,7 @@ jobs:
           docker buildx build -f site/Dockerfile --platform linux/amd64,linux/arm64 --push \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --label org.opencontainers.image.licenses=Apache-2.0 \
-            -t "$IMAGE:main" -t "$IMAGE:main-${GITHUB_SHA::12}-${{ github.run_number }}" .
+            -t "$IMAGE:main" -t "$IMAGE:main-${GITHUB_SHA::12}-$(date -u +%s)" .
 
   deploy:
     needs: build

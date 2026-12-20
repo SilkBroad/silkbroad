@@ -1,7 +1,7 @@
-// Plain x402 HTTP endpoint (#280): sells one connector to any x402 client, no SilkBroad client needed.
+// Plain x402 HTTP endpoint: sells one connector to any x402 client, no SilkBroad client needed.
 // Keyless and facilitator-free: the seller checks the buyer's EIP-3009 authorization itself (the x402 "exact"
 // EVM scheme), runs the job, and journals the authorization; the same settler as `serve --pay-rpc` submits it
-// on chain and pays the gas. With a facilitator (#302, optional) the payment is verified there before the job and
+// on chain and pays the gas. With a facilitator (optional) the payment is verified there before the job and
 // settled there after it, before the output is sent; the 402 carries the Bazaar discovery extension either way. Speaks x402 v2 (PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE) and also
 // takes a v1 X-PAYMENT header. A job that fails is never charged: its row stays "signed" and is never submitted.
 import { createServer } from 'node:http';

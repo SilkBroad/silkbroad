@@ -1,4 +1,4 @@
-// Find existing x402 services we could resell as SilkBroad offers (#280).
+// Find existing x402 services we could resell as SilkBroad offers.
 // Reads the public x402 discovery list (Coinbase "Bazaar"), keeps HTTP endpoints that take USDC on Base mainnet
 // for at most --max-atoms per call, and prints them cheapest first as JSON (or a Markdown table with --markdown).
 // Usage: node scripts/x402-discover.mjs [--max-atoms 50000] [--markdown] [--from FILE.json] [--json-out FILE]

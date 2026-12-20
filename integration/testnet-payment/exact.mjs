@@ -196,7 +196,7 @@ export class PaymentJournal {
 
   // escrow { contract, reviewer, deadline }: the authorization pays the escrow contract (nonce = escrow id) and
   // settlement opens the escrow for payee instead of transferring to it.
-  // nonce and validAfter (x402, #280): a payer-chosen nonce and window start; settlement passes validAfter back.
+  // nonce and validAfter (x402): a payer-chosen nonce and window start; settlement passes validAfter back.
   sign({ jobId, chainId, token, payer, payee, atoms, validBefore, signature, escrow, nonce: given, validAfter = 0 }) {
     insist(given === undefined || escrow === undefined, 'an escrow payment uses the escrow id as nonce');
     const nonce = given !== undefined ? given : escrow === undefined ? paymentNonce(jobId) : escrowIdOf(escrowTerms({ token, buyer: payer, seller: payee,

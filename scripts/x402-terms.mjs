@@ -1,4 +1,4 @@
-// Read an x402 upstream's own terms before reselling it (#280). For each host, fetches the home page and common
+// Read an x402 upstream's own terms before reselling it. For each host, fetches the home page and common
 // terms paths and prints their text (HTML stripped), so the terms can be read from a CI log when the host is not
 // reachable from where we work. An entry with a path (host/path or a full URL) fetches just that URL.
 // Usage: node scripts/x402-terms.mjs HOST|URL [HOST|URL...]

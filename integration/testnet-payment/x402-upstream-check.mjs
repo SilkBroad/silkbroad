@@ -1,4 +1,4 @@
-// Reselling an x402 endpoint (#280): the x402 client pays our own x402 server end to end, and `serve --resell-x402`
+// Reselling an x402 endpoint: the x402 client pays our own x402 server end to end, and `serve --resell-x402`
 // sells that endpoint as a SilkBroad offer.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';

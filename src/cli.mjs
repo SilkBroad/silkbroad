@@ -339,7 +339,7 @@ async function testnetPayment() {
   }
 }
 const payOptions = ['pay', 'pay-token', 'pay-wallet'];
-// --pay-mainnet (#280) confirms a --pay network that moves real USDC (base); test networks refuse it.
+// --pay-mainnet confirms a --pay network that moves real USDC (base); test networks refuse it.
 const mainnet = o => o['pay-mainnet'] === true;
 function checkPayOptions(o, extra) {
   insist(o.pay !== undefined || !mainnet(o), '--pay-mainnet needs --pay');
@@ -409,7 +409,7 @@ function readConnectorConfig(file) {
   insist(config && typeof config === 'object' && !Array.isArray(config), 'connector config must be a JSON object');
   return config;
 }
-// --resell-catalog FILE (#280): a JSON list of resold x402 endpoints, each its own offer from this seller:
+// --resell-catalog FILE: a JSON list of resold x402 endpoints, each its own offer from this seller:
 // [{ "service": "date/add-v1", "url": "https://...", "method": "GET", "max": 1000, "offer": 2 }]. max = atoms our wallet
 // pays the upstream per call at most; offer = credits the buyer pays (1 credit = 1000 atoms), never below max.
 export function readResaleCatalog(file) {
@@ -433,7 +433,7 @@ export function readResaleCatalog(file) {
     return { service: entry.service, url: entry.url, method: entry.method ?? 'POST', max: entry.max, offer: entry.offer };
   });
 }
-// --connector-offers (#280): a JSON list [{ "url": "http://...", "offer": CREDITS }], from a file or fetched from an
+// --connector-offers: a JSON list [{ "url": "http://...", "offer": CREDITS }], from a file or fetched from an
 // http(s) URL (such as the x402 resale connector's /offers.json). Each url is an HTTP connector; each becomes its own
 // per-job offer at its own price.
 export async function readConnectorOffers(source) {
@@ -583,12 +583,12 @@ async function main() {
     insist((o['llama-port'] === undefined) === (o['llama-model'] === undefined), 'provide both --llama-port and --llama-model');
     const modes = ['llama-model', 'ollama-model', 'source-from', 'digest-service', 'review-service', 'upstream-openai', 'connector', 'connector-cmd', 'connector-url', 'resell-x402'].filter(name => o[name] !== undefined);
     insist(modes.length <= 1, 'choose only one seller adapter');
-    // --resell-x402 (#280): sell an existing x402 endpoint on SilkBroad; our wallet pays it per call, up to --resell-max atoms.
+    // --resell-x402: sell an existing x402 endpoint on SilkBroad; our wallet pays it per call, up to --resell-max atoms.
     const resale = ['resell-service', 'resell-max'];
     insist([...resale, 'resell-wallet'].every(name => o['resell-x402'] === undefined || o[name] !== undefined) &&
       resale.every(name => o[name] === undefined || o['resell-x402'] !== undefined),
       '--resell-x402 needs --resell-service, --resell-wallet and --resell-max (and they need it)');
-    // --resell-catalog FILE (#280): more offers from this seller, one per resold x402 endpoint (see readResaleCatalog).
+    // --resell-catalog FILE: more offers from this seller, one per resold x402 endpoint (see readResaleCatalog).
     const catalog = o['resell-catalog'] === undefined ? [] : readResaleCatalog(o['resell-catalog']);
     insist(o['resell-catalog'] === undefined || (o['resell-wallet'] !== undefined && o.offer !== undefined && o.per === undefined),
       '--resell-catalog needs --resell-wallet and a per-job main --offer');
@@ -597,7 +597,7 @@ async function main() {
     // Our wallet pays each upstream call: strangers (open admission) must pay us first.
     insist(o['resell-catalog'] === undefined || !o['open-admission'] || o.pay !== undefined, '--resell-catalog with --open-admission needs --pay');
     insist(o['resell-method'] === undefined || o['resell-x402'] !== undefined, '--resell-method needs --resell-x402');
-    // --connector-offers FILE|URL (#280): more per-job offers, each an HTTP connector at its own price, e.g. the
+    // --connector-offers FILE|URL: more per-job offers, each an HTTP connector at its own price, e.g. the
     // x402 resale connector's price ladder (its /offers.json). --pay-settle-first: settle each buyer payment before
     // the job runs, for connectors that spend money per call.
     const connectorOffers = o['connector-offers'] === undefined ? [] : await readConnectorOffers(o['connector-offers']);
@@ -792,7 +792,7 @@ async function main() {
       insist(value && typeof value === 'object' && !Array.isArray(value), '--' + name + ' must be a JSON Schema object');
       return value;
     };
-    // #280: a plain x402 HTTP endpoint in front of one connector, so any x402 client can pay per call without SilkBroad.
+    // A plain x402 HTTP endpoint in front of one connector, so any x402 client can pay per call without SilkBroad.
     const o = opts(args, ['bind', 'public-url', 'offer', 'description', 'x402-input-schema', 'x402-output-schema', 'x402-input-example', 'facilitator', 'connector', 'connector-cmd', 'connector-url', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2'], [], ['pay-mainnet']);
     checkPayOptions(o, 'pay-journal');
     required(o, 'pay');

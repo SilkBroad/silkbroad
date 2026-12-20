@@ -1,4 +1,4 @@
-// Two-way sync (#280): list our x402 origin on x402scan.com, the explorer x402 agents search. Uses x402scan's public
+// Two-way sync: list our x402 origin on x402scan.com, the explorer x402 agents search. Uses x402scan's public
 // registration (the "add resource" form: no account, no sign-in). x402scan reads the origin's /openapi.json and probes
 // each paid operation for a v2 402 before listing it. Usage: node scripts/x402scan-register.mjs ORIGIN [--check]
 // --check only asks which endpoints x402scan can discover there, without registering.

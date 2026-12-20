@@ -1,7 +1,7 @@
 name: image
 
 # Publishes the deploy/k3s node image to GHCR on every push to main, with the workflow's own token, for amd64 and
-# arm64 (Raspberry Pi clusters). Tags: main, sha-<commit>, and main-<commit>-<run number>, which sorts by build for
+# arm64 (Raspberry Pi clusters). Tags: main, sha-<commit>, and main-<commit>-<unix time of the build>, which sorts by build for
 # Flux image automation (ImagePolicy pattern ^main-[a-f0-9]+-(?P<ts>[0-9]+)$, numerical ascending).
 on:
   push:
@@ -37,4 +37,4 @@ jobs:
           docker buildx build -f deploy/k3s/Dockerfile --platform linux/amd64,linux/arm64 --push \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --label org.opencontainers.image.licenses=Apache-2.0 \
-            -t "$IMAGE:main" -t "$IMAGE:sha-$SHA" -t "$IMAGE:main-$SHA-${{ github.run_number }}" .
+            -t "$IMAGE:main" -t "$IMAGE:sha-$SHA" -t "$IMAGE:main-$SHA-$(date -u +%s)" .

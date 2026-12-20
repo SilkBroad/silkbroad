@@ -1,4 +1,4 @@
-// Plain x402 endpoint (#280): payment required, local EIP-3009 checks, journaling, settlement with validAfter, CLI.
+// Plain x402 endpoint: payment required, local EIP-3009 checks, journaling, settlement with validAfter, CLI.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';

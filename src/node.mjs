@@ -67,7 +67,7 @@ export async function startNode({
   // A connector (#101) is the documented way to plug in a service; `adapter` is its internal shape.
   insist(connector === undefined || givenAdapter === mock, 'choose a connector or an adapter, not both');
   const adapter = connector === undefined ? givenAdapter : toAdapter(connector);
-  // More offers from one seller (#280): [{ price, adapter }] signed beside the main offer, each for its own service at
+  // More offers from one seller: [{ price, adapter }] signed beside the main offer, each for its own service at
   // its own per-job price (e.g. several resold x402 upstreams). Metering and quotes stay with the single main offer.
   insist(Array.isArray(extraOffers) && extraOffers.length <= MAX_EXTRA_OFFERS, 'at most ' + MAX_EXTRA_OFFERS + ' extra offers');
   insist(extraOffers.length === 0 || (price !== undefined && per === undefined && !requireQuote),

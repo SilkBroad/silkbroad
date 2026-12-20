@@ -66,6 +66,6 @@ test('the manifest serve arguments start an open gossip hub', { skip: !hasPeerTr
 test('CI publishes arm64 images with a build-ordered tag for Flux image automation', () => {
   const workflow = readFileSync(join(root, '.github/workflows/image.yml'), 'utf8');
   assert.match(workflow, /--platform linux\/amd64,linux\/arm64 --push/);
-  assert.match(workflow, /-t "\$IMAGE:main-\$SHA-\$\{\{ github\.run_number \}\}"/);
+  assert.match(workflow, /-t "\$IMAGE:main-\$SHA-\$\(date -u \+%s\)"/);
   assert.match(dockerfile, /^FROM --platform=\$BUILDPLATFORM node:22-slim AS deps$/m);
 });
