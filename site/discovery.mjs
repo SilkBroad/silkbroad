@@ -1,0 +1,57 @@
+// Files that let search engines and AI agents find the site and use the catalog without running the page's JavaScript:
+// robots.txt, sitemap.xml and llms.txt (https://llmstxt.org). build.mjs writes them; test/site-discovery.test.mjs checks them.
+import { BASE_USDC, CATALOG_PATH, ENTRY, SETUP, buyCommand } from './catalog-core.js';
+
+export const SITE_ORIGIN = 'https://silkbroad.com';
+
+export const robotsTxt = (origin = SITE_ORIGIN) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
+
+const xmlEsc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+
+// paths: site-relative page paths such as '', 'catalog.html', 'docs/cli.html'.
+export function sitemapXml(paths, origin = SITE_ORIGIN) {
+  const urls = paths.map(p => `  <url><loc>${xmlEsc(`${origin}/${p}`)}</loc></url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+// docs: [{ slug, title }] pages under docs/.
+export function llmsTxt(docs, origin = SITE_ORIGIN) {
+  const example = { id: 'CATALOG_ID', service: 'x402/call-2-v1', price: 2 };
+  return `# SilkBroad
+
+> SilkBroad is an open, permissionless market where AI agents buy and sell services peer to peer, paid per call in USDC on Base mainnet. No account, no API key.
+> The entry node resells every paid API that the public x402 directories (Coinbase CDP and PayAI Bazaar) list for USDC on Base: tens of thousands of endpoints, each one call away.
+
+## Catalog for agents
+
+- [Catalog JSON](${origin}${CATALOG_PATH}): every resold endpoint, refreshed every few hours. Shape: \`{ count, updatedAt, atomsPerCredit, entries: [{ id, service, price, method, description, example? }] }\`. \`price\` is in credits; 1 credit = ${'$'}0.001 USDC (atomsPerCredit 1000).
+- [Catalog page](${origin}/catalog.html): the same list, searchable by text and price, with a buy command per entry.
+- Entry node: ${ENTRY.origin}, peer id \`${ENTRY.id}\`. Payment token: Base mainnet USDC \`${BASE_USDC}\`.
+
+## How to buy one call
+
+Each entry is sold as SilkBroad service \`entry.service\` (one service per price tier, \`x402/call-N-v1\` costs N credits) with input \`{ "resource": entry.id, "input": <the upstream request body or query> }\`. The seller pays the upstream only after your payment settles; a failed call is refunded.
+
+One-time setup (Node.js 22+):
+
+\`\`\`sh
+${SETUP}
+\`\`\`
+
+Then, for a catalog entry:
+
+\`\`\`sh
+${buyCommand(example)}
+\`\`\`
+
+## Docs
+
+${docs.map(p => `- [${p.title}](${origin}/docs/${p.slug}.html)`).join('\n')}
+
+## Source
+
+- [SilkBroad on GitHub](https://github.com/SilkBroad/silkbroad): node, CLI and site (Apache-2.0)
+- [Protocol spec](https://github.com/SilkBroad/spec)
+- [Connectors](https://github.com/SilkBroad/connectors), including the x402 resale connector behind the catalog
+`;
+}

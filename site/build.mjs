@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
+import { llmsTxt, robotsTxt, sitemapXml } from './discovery.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
@@ -192,4 +193,7 @@ for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-co
 writeFileSync(join(out, '.nojekyll'), '');
 writeFileSync(join(out, 'catalog.html'), catalogPage());
 PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPage(p, i)));
+writeFileSync(join(out, 'robots.txt'), robotsTxt());
+writeFileSync(join(out, 'sitemap.xml'), sitemapXml(['', 'catalog.html', ...PAGES.map(p => `docs/${p.slug}.html`)]));
+writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
 console.log(`Built ${PAGES.length} docs pages and the landing page into ${relative(process.cwd(), out) || '.'}`);
