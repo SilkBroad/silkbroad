@@ -1,6 +1,7 @@
 // The site's catalog page logic (site/catalog-core.js): search, prices and the buy command it shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { peerOrigin } from '../src/protocol.mjs';
 import { ENTRY, BASE_USDC, buyCommand, search, usd } from '../site/catalog-core.js';
 import { ENTRY_NODES } from '../src/entry-nodes.mjs';
 
@@ -26,7 +27,9 @@ test('the buy command pins the listed entry node and caps payment at the offer p
   assert.equal(ENTRY.id, ENTRY_NODES[0].id);
   assert.equal(ENTRY.origin, ENTRY_NODES[0].origin);
   const cmd = buyCommand(entries[0]);
-  assert.match(cmd, new RegExp(`--peer ${ENTRY.id}@${ENTRY.origin}`));
+  assert.match(cmd, new RegExp(`--node ${ENTRY.origin}:443 .*\\n  --peer ${ENTRY.id}@${ENTRY.origin}:443 `));
+  assert.equal(peerOrigin(`${ENTRY.origin}:443`), `${ENTRY.origin}:443`);
+  assert.ok(cmd.includes('--node-cert public') && cmd.includes(`--peer-cert ${ENTRY.id}=public`), 'HTTPS entry node needs the public CA pin');
   assert.match(cmd, /--service x402\/call-2-v1 --cap 2 /);
   assert.match(cmd, /--pay-max 2000$/);
   assert.match(cmd, /--pay base --pay-mainnet/);
