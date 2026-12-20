@@ -3,7 +3,7 @@
 export const ENTRY_NODES = Object.freeze([
   Object.freeze({
     id: '0GTR36M7UErkTwI6uVlFoHV1M6v8KfudwqKc23axdAU',
-    route: '/dns4/p2p.kami4ka.cc/tcp/443/wss/p2p/12D3KooWPqr8p617RWDHHdNayCRsNgtbPEmvKfn7zGdTNgRQFnya',
-    origin: 'https://node.kami4ka.cc',
+    route: '/dns4/p2p.silkbroad.com/tcp/443/wss/p2p/12D3KooWPqr8p617RWDHHdNayCRsNgtbPEmvKfn7zGdTNgRQFnya',
+    origin: 'https://node.silkbroad.com',
   }),
 ]);
