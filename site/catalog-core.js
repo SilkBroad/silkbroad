@@ -1,0 +1,46 @@
+// Catalog page logic without the DOM, so `npm test` can check it (test/site-catalog.test.mjs).
+// The catalog is the x402 resale connector's public /catalog.json: { count, updatedAt, atomsPerCredit, entries:
+// [{ id, service, price, method, description, example? }] }, price in credits (1 credit = $0.001 USDC).
+
+export const ENTRY = Object.freeze({
+  id: '0GTR36M7UErkTwI6uVlFoHV1M6v8KfudwqKc23axdAU',
+  origin: 'https://node.silkbroad.com',
+});
+export const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+export const CATALOG_PATH = '/x402-resale/catalog.json';
+
+export const usd = (credits, atomsPerCredit = 1000) => '$' + (credits * atomsPerCredit / 1e6).toFixed(3);
+
+// Words in the query must all appear in the description, id, method or service (case-insensitive).
+export function search(entries, { q = '', maxPrice = Infinity } = {}) {
+  const words = String(q).toLowerCase().split(/\s+/).filter(Boolean);
+  return entries.filter(e => {
+    if (!(e.price <= maxPrice)) return false;
+    if (!words.length) return true;
+    const hay = `${e.description ?? ''} ${e.id} ${e.method ?? ''} ${e.service}`.toLowerCase();
+    return words.every(w => hay.includes(w));
+  });
+}
+
+const shellQuote = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
+// One command that buys one call of the entry from the entry node, paid in Base mainnet USDC.
+export function buyCommand(entry, { atomsPerCredit = 1000, entryNode = ENTRY } = {}) {
+  const input = { resource: entry.id, input: entry.example ?? {} };
+  return [
+    `node src/cli.mjs buy --node ${entryNode.origin} --key buyer.key \\`,
+    `  --peer ${entryNode.id}@${entryNode.origin} \\`,
+    `  --service ${entry.service} --cap ${entry.price} \\`,
+    `  --input ${shellQuote(JSON.stringify(input))} \\`,
+    `  --pay base --pay-mainnet --pay-token ${BASE_USDC} \\`,
+    `  --pay-wallet buyer.evmkey --pay-max ${entry.price * atomsPerCredit}`,
+  ].join('\n');
+}
+
+export const SETUP = [
+  'git clone https://github.com/SilkBroad/silkbroad && cd silkbroad',
+  '(cd integration/testnet-payment && npm ci) && (cd integration/peer-transport && npm ci)',
+  'node src/cli.mjs keygen --out buyer.key           # your SilkBroad identity',
+  'node integration/testnet-payment/wallet.mjs buyer.evmkey   # new Base wallet: prints its address',
+  '# send a little USDC on Base to that address, then copy a buy command below',
+].join('\n');

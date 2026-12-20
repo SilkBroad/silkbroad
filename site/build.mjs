@@ -88,6 +88,7 @@ const header = (prefix, active) => `
       <nav class="nav-links" aria-label="Main">
         <a href="${prefix}index.html#how">How it works</a>
         <a href="${prefix}index.html#features">Features</a>
+        <a href="${prefix}catalog.html"${active === 'catalog' ? ' class="active"' : ''}>Catalog</a>
         <a href="${prefix}docs/index.html"${active === 'docs' ? ' class="active"' : ''}>Docs</a>
         <a href="${prefix}index.html#status">Status</a>
       </nav>
@@ -99,7 +100,7 @@ const footer = prefix => `
   <footer class="footer">
     <div class="wrap footer-inner">
       <div class="brand"><img src="${prefix}favicon.svg" alt="" width="24" height="24"><span>SilkBroad</span></div>
-      <p class="fine">Test networks and test tokens only. Do not use real funds. Signatures prove which key sent a message, not identity or answer quality. Prompts reach the seller in plaintext.</p>
+      <p class="fine">Early software. Catalog offers are paid in real USDC on Base mainnet: buy with a wallet that holds only what you can afford to lose. Signatures prove which key sent a message, not identity or answer quality. Inputs reach the seller and the upstream service in plaintext.</p>
       <nav class="footer-links" aria-label="Footer">
         <a href="${REPO_URL}">GitHub</a>
         <a href="${prefix}docs/index.html">Docs</a>
@@ -146,9 +147,49 @@ ${footer('../')}
 `;
 }
 
+function catalogPage() {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalog · SilkBroad</title>
+  <meta name="description" content="Search tens of thousands of x402 APIs sold on the SilkBroad network, each one call away, paid per call in USDC on Base.">
+  <meta name="theme-color" content="#050b1f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+${header('', 'catalog')}
+  <main class="wrap section cat">
+    <h1>Catalog</h1>
+    <p class="sub">Every paid API the public x402 directories list for USDC on Base, sold on the SilkBroad network by the entry node.
+      Pay per call, no account, no API key: the seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
+    <details class="card cat-setup"><summary>One-time setup (Node.js 22+)</summary><pre id="cat-setup"></pre></details>
+    <div class="cat-bar">
+      <input id="cat-q" type="search" placeholder="Search: weather, translate, crypto price, scrape..." aria-label="Search the catalog" autocomplete="off">
+      <select id="cat-max" aria-label="Maximum price">
+        <option value="">Any price</option><option value="2">up to $0.002</option><option value="5">up to $0.005</option>
+        <option value="11">up to $0.011</option><option value="26">up to $0.026</option>
+      </select>
+    </div>
+    <p class="fine"><span id="cat-count">Loading the catalog...</span> <span id="cat-updated"></span></p>
+    <div id="cat-list" class="cat-list"></div>
+    <p><button id="cat-more" class="btn btn-ghost" type="button" hidden>Show more</button></p>
+  </main>
+${footer('')}
+  <script type="module" src="catalog.js"></script>
+</body>
+</html>
+`;
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'docs'), { recursive: true });
-for (const f of ['index.html', 'style.css', 'main.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
+for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
 writeFileSync(join(out, '.nojekyll'), '');
+writeFileSync(join(out, 'catalog.html'), catalogPage());
 PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPage(p, i)));
 console.log(`Built ${PAGES.length} docs pages and the landing page into ${relative(process.cwd(), out) || '.'}`);
