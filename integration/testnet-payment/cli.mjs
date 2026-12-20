@@ -3,12 +3,19 @@
 // only with an explicit --pay-mainnet, and never for review escrows.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createPublicClient, getAddress, http, recoverTypedDataAddress } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { insist } from '../../src/protocol.mjs';
 import { escrowIdOf, escrowTerms, PaymentJournal, typedVerdict } from './exact.mjs';
 import { chainClients, settler } from './settle.mjs';
 import { escrowOutcome, readVerdict, settleEscrow } from './escrow.mjs';
 import { buyerEscrowPayment, buyerMeteredPayment, buyerPayment, fileCredit, paymentDetails, sellerMeteredPayment, sellerPayment } from './wire.mjs';
+
+// `silkbroad wallet --out FILE`: a new EVM key file (mode 0600, never overwritten); returns only its address.
+export function newWallet(out) {
+  const key = generatePrivateKey();
+  writeFileSync(out, key + '\n', { flag: 'wx', mode: 0o600 });
+  return privateKeyToAccount(key).address;
+}
 
 // EIP-712 domains of tokens we allow. mainnet: true moves real money and needs --pay-mainnet.
 export const NETWORKS = {

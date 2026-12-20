@@ -28,7 +28,7 @@ const shellQuote = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 export function buyCommand(entry, { atomsPerCredit = 1000, entryNode = ENTRY } = {}) {
   const input = { resource: entry.id, input: entry.example ?? {} };
   return [
-    `node src/cli.mjs buy --node ${entryNode.origin} --key buyer.key \\`,
+    `node silkbroad.mjs buy --node ${entryNode.origin} --key buyer.key \\`,
     `  --peer ${entryNode.id}@${entryNode.origin} \\`,
     `  --service ${entry.service} --cap ${entry.price} \\`,
     `  --input ${shellQuote(JSON.stringify(input))} \\`,
@@ -37,10 +37,10 @@ export function buyCommand(entry, { atomsPerCredit = 1000, entryNode = ENTRY } =
   ].join('\n');
 }
 
+export const CLI_PATH = '/silkbroad.mjs';
 export const SETUP = [
-  'git clone https://github.com/SilkBroad/silkbroad && cd silkbroad',
-  '(cd integration/testnet-payment && npm ci) && (cd integration/peer-transport && npm ci)',
-  'node src/cli.mjs keygen --out buyer.key           # your SilkBroad identity',
-  'node integration/testnet-payment/wallet.mjs buyer.evmkey   # new Base wallet: prints its address',
+  'curl -fsSLO https://silkbroad.com/silkbroad.mjs     # the whole CLI in one file; needs only Node 22.13+',
+  'node silkbroad.mjs keygen --out buyer.key           # your SilkBroad identity',
+  'node silkbroad.mjs wallet --out buyer.evmkey        # new Base wallet: prints its address',
   '# send a little USDC on Base to that address, then copy a buy command below',
 ].join('\n');

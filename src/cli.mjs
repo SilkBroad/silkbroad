@@ -32,6 +32,7 @@ const MAX_EVIDENCE = 16 * 1024 * 1024;
 
 const usage = `SilkBroad local prototype (no money; use only on a trusted machine)
   silkbroad keygen --out FILE
+  silkbroad wallet --out FILE   # new Base (EVM) key for --pay-wallet, mode 0600; prints only its address
   silkbroad id --key FILE
   silkbroad x402 --offer CREDITS (--connector PACKAGE | --connector-cmd "CMD ARGS" | --connector-url URL) --pay NET --pay-token ADDR
                  --pay-wallet EVMKEY --pay-journal FILE [--pay-mainnet] [--pay-rpc URL [--pay-rpc2 URL]] [--bind HOST:PORT]
@@ -515,6 +516,9 @@ async function main() {
   if (command === 'keygen') {
     const o = opts(args, ['out']);
     console.log(createKey(required(o, 'out')));
+  } else if (command === 'wallet') {
+    const o = opts(args, ['out']);
+    console.log((await testnetPayment()).newWallet(required(o, 'out')));
   } else if (command === 'id') {
     const o = opts(args, ['key']);
     console.log(publicID(loadKey(required(o, 'key'))));

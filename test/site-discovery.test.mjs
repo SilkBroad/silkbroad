@@ -23,7 +23,8 @@ test('llms.txt points agents at the catalog JSON, the entry node and a buy comma
   assert.ok(txt.includes(`(${SITE_ORIGIN}${CATALOG_PATH})`));
   assert.ok(txt.includes(ENTRY.id) && txt.includes(ENTRY.origin) && txt.includes(BASE_USDC));
   assert.ok(txt.includes('--service x402/call-2-v1 --cap 2'));
-  assert.ok(txt.includes('git clone https://github.com/SilkBroad/silkbroad'));
+  assert.ok(txt.includes('curl -fsSLO https://silkbroad.com/silkbroad.mjs'));
+  assert.ok(!txt.includes('git clone'));
   assert.ok(txt.includes(`- [CLI and protocol](${SITE_ORIGIN}/docs/cli.html)`));
   assert.doesNotMatch(txt, /kami4ka|0xb10d/i);
 });
