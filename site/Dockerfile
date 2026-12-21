@@ -12,6 +12,8 @@ RUN cd integration/testnet-payment && npm ci --ignore-scripts \
  && cd ../../site && npm ci --ignore-scripts && npm run build && npm run bundle && echo "$SITE_BUILD" > _site/build.txt
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
+COPY site/nginx-main.conf /etc/nginx/nginx.conf
 COPY site/nginx.conf /etc/nginx/conf.d/default.conf
+COPY site/visits.js /etc/nginx/njs/visits.js
 COPY --from=build /repo/site/_site /usr/share/nginx/html
 EXPOSE 8080

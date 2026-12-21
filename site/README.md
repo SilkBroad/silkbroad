@@ -9,6 +9,8 @@ on public GETs), the catalog through the remote MCP server's `search_x402` (live
 `build.txt`, and Base mainnet over public JSON-RPC. Its market map and price bands come from `status-snapshot.json`,
 which `build.mjs` writes from the same daily catalog snapshot as the `/apis/` pages.
 `discovery.mjs` adds `robots.txt`, `sitemap.xml` and `llms.txt` so crawlers and agents find the catalog without JavaScript.
+`visits.js` runs inside nginx and counts daily totals (page kind, kind of visitor, where people came from) with no
+cookies, IP addresses or third party. `/visits.json` serves them encrypted to the site operator's key.
 
 ```sh
 cd site

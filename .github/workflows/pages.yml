@@ -79,6 +79,9 @@ jobs:
           fi
           test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/api/ffffffffffffffff.html)" = "http://127.0.0.1:8080/catalog.html?q=ffffffffffffffff"
           curl -fsS http://127.0.0.1:8080/sitemap.xml | grep -q '<sitemapindex'
+          # Visit totals: counted, encrypted, and the request log (which would hold IP addresses) stays empty.
+          curl -fsS http://127.0.0.1:8080/visits.json | grep -q '^{"key":"[^"]*","iv":"[^"]*","data":"[^"]*"}$'
+          ! docker logs site 2>&1 | grep -E 'js exception|GET /'
           docker stop site
       - name: Push
         if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
