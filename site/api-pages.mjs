@@ -147,6 +147,26 @@ ${list}
   });
 }
 
+// Landing page section: every category hub with its count, as plain links (pages at the site root).
+export function landingCategories(cats, catalog) {
+  if (!cats.length) return '';
+  const count = Number.isFinite(catalog.count) ? catalog.count : cats.reduce((s, c) => s + c.total, 0);
+  const list = [...cats].sort((a, b) => b.total - a.total)
+    .map(c => `          <li><a href="${categoryPath(c.slug)}">${esc(c.title)} APIs</a> <span class="fine">${n(c.total)}</span></li>`).join('\n');
+  return `    <section id="apis" class="section">
+      <div class="wrap">
+        <p class="eyebrow">On sale now</p>
+        <h2>${n(count)} pay-per-call APIs, by category.</h2>
+        <p class="sub">Every paid API the public x402 directories list, resold on the SilkBroad network. No account, no API key: each call is paid in USDC on Base.</p>
+        <ul class="cat-topics">
+${list}
+        </ul>
+        <p><a class="btn btn-ghost" href="apis/index.html">All categories</a> <a class="btn btn-ghost" href="catalog.html">Search the catalog</a></p>
+      </div>
+    </section>
+`;
+}
+
 // Entries near this one in its category (same price band first), for links between item pages.
 // only: ids that have a page (indexable ones), so every link works.
 export function related(entry, cat, only) {
