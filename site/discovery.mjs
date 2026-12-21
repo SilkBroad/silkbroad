@@ -10,6 +10,11 @@ export const SITE_ORIGIN = 'https://silkbroad.com';
 export const MCP_REGISTRY_PUBLIC_KEY = 'aEjqQ+q/d4oDDBeDuScY/7td7FIyVEYGfUAdVXPtGP4=';
 export const mcpRegistryAuth = (key = MCP_REGISTRY_PUBLIC_KEY) => `v=MCPv1; k=ed25519; p=${key}\n`;
 
+// IndexNow (https://www.indexnow.org): keyless URL submission shared by Bing, Yandex, Naver and Seznam. The key is public
+// by design: the site serves it at /KEY.txt to prove the submitter controls silkbroad.com. indexnow.mjs submits.
+export const INDEXNOW_KEY = '24ef0e53a8c9377e15bdebbe31cc3605';
+export const indexNowKeyPath = (key = INDEXNOW_KEY) => `${key}.txt`;
+
 export const robotsTxt = (origin = SITE_ORIGIN) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 
 const xmlEsc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
