@@ -30,3 +30,16 @@ test('llms.txt points agents at the catalog JSON, the entry node and a buy comma
   assert.ok(txt.includes(`- [CLI and protocol](${SITE_ORIGIN}/docs/cli.html)`));
   assert.doesNotMatch(txt, /kami4ka|0xb10d/i);
 });
+
+test('remote MCP search server is advertised in llms.txt, and server.json matches the registry copy', async () => {
+  const { REMOTE_MCP_URL, REMOTE_MCP_ADD, serverJson } = await import('../site/catalog-core.js');
+  const { readFileSync } = await import('node:fs');
+  const txt = llmsTxt([]);
+  assert.ok(txt.includes(REMOTE_MCP_URL) && txt.includes(REMOTE_MCP_ADD) && txt.includes(`${SITE_ORIGIN}/server.json`));
+  const sj = serverJson();
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../server.json', import.meta.url), 'utf8')), sj);
+  assert.match(sj.name, /^com\.silkbroad\/[a-z0-9-]+$/);
+  assert.ok(sj.description.length <= 100);
+  assert.deepEqual(sj.remotes, [{ type: 'streamable-http', url: REMOTE_MCP_URL }]);
+  assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes(REMOTE_MCP_ADD));
+});
