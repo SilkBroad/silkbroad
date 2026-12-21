@@ -337,4 +337,11 @@ h3 { margin: 0; font-size: 1.15rem; letter-spacing: -.015em; }
 .cat-price { color: var(--cyan); }
 .cat-method, .cat-id { color: var(--muted); font-size: 13px; }
 .cat-item summary, .cat-setup summary { cursor: pointer; color: var(--blue-1); }
+.cat-tag { margin-left: auto; font-size: 13px; color: var(--muted); }
+.cat-pager { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 14px 0; font-size: 14px; }
+.cat-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+.cat-facts dt { color: var(--muted); }
+.cat-facts dd { margin: 0; overflow-wrap: anywhere; }
+.cat-head a { overflow-wrap: anywhere; }
+.cat-related { padding-left: 18px; line-height: 1.9; }
 .cat-topics { columns: 2 260px; padding-left: 18px; line-height: 1.9; }

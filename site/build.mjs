@@ -1,11 +1,12 @@
 // Builds the static site into site/_site: the landing page plus documentation pages
 // rendered from the repository's Markdown, so docs/ stays the single source of truth.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
-import { indexPageHtml, topicPageHtml, topicPages } from './api-pages.mjs';
-import { INDEXNOW_KEY, SITE_ORIGIN, indexNowKeyPath, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapXml } from './discovery.mjs';
+import { apiSite } from './api-pages.mjs';
+import { INDEXNOW_KEY, SITE_ORIGIN, indexNowKeyPath, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles } from './discovery.mjs';
 import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -177,6 +178,7 @@ ${header('', 'catalog')}
     <details class="card cat-setup"><summary>For AI agents: use it as an MCP server (search_x402, buy_service)</summary><pre id="cat-mcp"></pre></details>
     <div class="cat-bar">
       <input id="cat-q" type="search" placeholder="Search: weather, translate, crypto price, scrape..." aria-label="Search the catalog" autocomplete="off">
+      <select id="cat-category" aria-label="Category"><option value="">All categories</option></select>
       <select id="cat-max" aria-label="Maximum price">
         <option value="">Any price</option><option value="2">up to $0.002</option><option value="5">up to $0.005</option>
         <option value="11">up to $0.011</option><option value="26">up to $0.026</option>
@@ -204,17 +206,29 @@ const snapshot = process.env.SITE_CATALOG || join(here, 'catalog-snapshot.json')
 const apiPaths = [];
 if (existsSync(snapshot)) {
   const catalog = JSON.parse(readFileSync(snapshot, 'utf8'));
-  const topics = topicPages(catalog);
   const chrome = { header: header('../', 'catalog'), footer: footer('../'), origin: SITE_ORIGIN };
+  const { files, cats, entries } = apiSite(catalog, chrome);
   mkdirSync(join(out, 'apis'), { recursive: true });
-  writeFileSync(join(out, 'apis', 'index.html'), indexPageHtml(topics, catalog, chrome));
-  for (const t of topics) writeFileSync(join(out, 'apis', `${t.slug}.html`), topicPageHtml(t, catalog, chrome));
-  apiPaths.push('apis/index.html', ...topics.map(t => `apis/${t.slug}.html`));
-  console.log(`Built ${topics.length} API category pages from ${relative(process.cwd(), snapshot)}`);
+  mkdirSync(join(out, 'api'), { recursive: true });
+  // Item pages are tens of thousands of files: they are stored gzipped only (about a third of the disk), and nginx
+  // serves them with gzip_static, unpacking for the rare client that does not take gzip (nginx.conf).
+  for (const f of files) {
+    if (f.item) writeFileSync(join(out, f.path + '.gz'), gzipSync(f.html, { level: 9 }));
+    else writeFileSync(join(out, f.path), f.html);
+  }
+  // Category pages first, so a crawler reading the sitemap in order finds the hubs before the leaves.
+  apiPaths.push(...files.filter(f => !f.item).map(f => f.path), ...files.filter(f => f.item).map(f => f.path));
+  const items = files.filter(f => f.item).length;
+  console.log(`Built ${files.length - items} API category pages and ${items} item pages for ${entries.length} entries from ${relative(process.cwd(), snapshot)}`);
+  console.log('Entries per category: ' + cats.map(c => `${c.slug} ${c.total}`).join(', '));
+  // Sample of uncategorized descriptions in the build log, to tune the category words.
+  const other = entries.filter(e => e.category === 'other' && e.description);
+  for (const e of other.filter((_, i) => i % Math.max(1, Math.floor(other.length / 150)) === 0).slice(0, 150)) console.log('  other: ' + e.description.slice(0, 140));
 }
 writeFileSync(join(out, 'catalog.html'), catalogPage(apiPaths.length > 0));
 writeFileSync(join(out, 'robots.txt'), robotsTxt());
-writeFileSync(join(out, 'sitemap.xml'), sitemapXml(['', 'catalog.html', ...apiPaths, ...PAGES.map(p => `docs/${p.slug}.html`)]));
+mkdirSync(join(out, 'sitemaps'), { recursive: true });
+for (const [f, xml] of Object.entries(sitemapFiles(['', 'catalog.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
 writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
 writeFileSync(join(out, indexNowKeyPath()), INDEXNOW_KEY);
 mkdirSync(join(out, '.well-known'), { recursive: true });
