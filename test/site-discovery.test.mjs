@@ -1,7 +1,8 @@
 // robots.txt, sitemap.xml and llms.txt for crawlers and agents (site/discovery.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MCP_REGISTRY_PUBLIC_KEY, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles, sitemapXml, SITE_ORIGIN } from '../site/discovery.mjs';
+import { MCP_REGISTRY_PUBLIC_KEY, headMeta, llmsTxt, mcpRegistryAuth, plainSummary, robotsTxt, sitemapFiles, sitemapXml, SITE_ORIGIN } from '../site/discovery.mjs';
+import { readFileSync } from 'node:fs';
 import { BASE_USDC, CATALOG_PATH, ENTRY } from '../site/catalog-core.js';
 
 test('robots.txt allows crawling and names the sitemap', () => {
@@ -56,4 +57,30 @@ test('large sitemaps are split behind a sitemap index', () => {
   assert.match(files['sitemap.xml'], /<sitemapindex [^>]*>\n  <sitemap><loc>https:\/\/silkbroad.com\/sitemaps\/1.xml<\/loc><\/sitemap>/);
   assert.ok(files['sitemaps/2.xml'].includes('<loc>https://silkbroad.com/b.html</loc>'));
   assert.ok(!files['sitemaps/1.xml'].includes('b.html'));
+});
+
+test('head tags give each page a canonical URL, description and link preview', () => {
+  const head = headMeta({ title: 'A "b" · SilkBroad', description: 'x < y & z', path: 'docs/cli.html' });
+  assert.ok(head.includes(`<link rel="canonical" href="${SITE_ORIGIN}/docs/cli.html">`));
+  assert.ok(head.includes(`<meta property="og:url" content="${SITE_ORIGIN}/docs/cli.html">`));
+  assert.ok(head.includes('<meta property="og:title" content="A &quot;b&quot; · SilkBroad">'));
+  assert.ok(head.includes('<meta name="description" content="x &lt; y &amp; z">'));
+  assert.ok(head.includes('<meta name="twitter:card" content="summary">'));
+});
+
+test('docs descriptions come from the first real paragraph, cut at a word', () => {
+  assert.equal(plainSummary('<p>Short.</p><p>SilkBroad is an <a href="x">open</a> market where agents buy &amp; sell services.</p>'),
+    'SilkBroad is an open market where agents buy & sell services.');
+  const long = plainSummary(`<p>${'word '.repeat(60)}</p>`, 50);
+  assert.ok(long.length <= 50 && long.endsWith('...') && !long.includes('wor...'), long);
+  assert.equal(plainSummary('<h1>Only a heading</h1>'), '');
+});
+
+test('landing page describes the x402 catalog and offers a catalog search box to search engines', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<title>[^<]*x402[^<]*<\/title>/);
+  assert.ok(html.includes(`<link rel="canonical" href="${SITE_ORIGIN}/">`));
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  const site = ld['@graph'].find(n => n['@type'] === 'WebSite');
+  assert.equal(site.potentialAction.target.urlTemplate, `${SITE_ORIGIN}/catalog.html?q={search_term_string}`);
 });
