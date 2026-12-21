@@ -4,6 +4,12 @@ import { BASE_USDC, CATALOG_PATH, ENTRY, REMOTE_MCP_ADD, REMOTE_MCP_URL, SETUP, 
 
 export const SITE_ORIGIN = 'https://silkbroad.com';
 
+// Proof that silkbroad.com owns the `com.silkbroad/*` names in the official MCP Registry (domain HTTP auth, no account):
+// the registry fetches https://silkbroad.com/.well-known/mcp-registry-auth and checks a signed timestamp against this
+// ed25519 public key. The private key is never in Git; to rotate, replace this key and publish with the new one.
+export const MCP_REGISTRY_PUBLIC_KEY = 'aEjqQ+q/d4oDDBeDuScY/7td7FIyVEYGfUAdVXPtGP4=';
+export const mcpRegistryAuth = (key = MCP_REGISTRY_PUBLIC_KEY) => `v=MCPv1; k=ed25519; p=${key}\n`;
+
 export const robotsTxt = (origin = SITE_ORIGIN) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 
 const xmlEsc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));

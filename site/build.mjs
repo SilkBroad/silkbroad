@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
-import { llmsTxt, robotsTxt, sitemapXml } from './discovery.mjs';
+import { llmsTxt, mcpRegistryAuth, robotsTxt, sitemapXml } from './discovery.mjs';
 import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -200,5 +200,7 @@ PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPa
 writeFileSync(join(out, 'robots.txt'), robotsTxt());
 writeFileSync(join(out, 'sitemap.xml'), sitemapXml(['', 'catalog.html', ...PAGES.map(p => `docs/${p.slug}.html`)]));
 writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
+mkdirSync(join(out, '.well-known'), { recursive: true });
+writeFileSync(join(out, '.well-known', 'mcp-registry-auth'), mcpRegistryAuth());
 writeFileSync(join(out, 'server.json'), JSON.stringify(serverJson(), null, 2) + '\n');
 console.log(`Built ${PAGES.length} docs pages and the landing page into ${relative(process.cwd(), out) || '.'}`);
