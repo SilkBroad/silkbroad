@@ -27,12 +27,13 @@ const shellQuote = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 // The CLI takes peer origins as https://HOST:PORT (src/protocol.mjs peerOrigin).
 export const withPort = origin => /^https:\/\/[^:/]+$/.test(origin) ? origin + ':443' : origin;
 
-// One command that buys one call of the entry from the entry node, paid in Base mainnet USDC.
+// One command that buys one call of the entry from the entry node, paid in Base mainnet USDC. No --node: the CLI
+// reads the entry node's own signed listings, so the buyer runs no node.
 export function buyCommand(entry, { atomsPerCredit = 1000, entryNode = ENTRY } = {}) {
   const input = { resource: entry.id, input: entry.example ?? {} };
   const origin = withPort(entryNode.origin);
   return [
-    `node silkbroad.mjs buy --node ${origin} --node-cert public --key buyer.key \\`,
+    `node silkbroad.mjs buy --key buyer.key \\`,
     `  --peer ${entryNode.id}@${origin} --peer-cert ${entryNode.id}=public \\`,
     `  --service ${entry.service} --cap ${entry.price} \\`,
     `  --input ${shellQuote(JSON.stringify(input))} \\`,

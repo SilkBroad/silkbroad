@@ -27,9 +27,10 @@ test('the buy command pins the listed entry node and caps payment at the offer p
   assert.equal(ENTRY.id, ENTRY_NODES[0].id);
   assert.equal(ENTRY.origin, ENTRY_NODES[0].origin);
   const cmd = buyCommand(entries[0]);
-  assert.match(cmd, new RegExp(`--node ${ENTRY.origin}:443 .*\\n  --peer ${ENTRY.id}@${ENTRY.origin}:443 `));
+  assert.match(cmd, new RegExp(`^node silkbroad.mjs buy --key buyer.key .*\\n  --peer ${ENTRY.id}@${ENTRY.origin}:443 `));
+  assert.ok(!cmd.includes('--node'), 'a newcomer has no node of their own');
   assert.equal(peerOrigin(`${ENTRY.origin}:443`), `${ENTRY.origin}:443`);
-  assert.ok(cmd.includes('--node-cert public') && cmd.includes(`--peer-cert ${ENTRY.id}=public`), 'HTTPS entry node needs the public CA pin');
+  assert.ok(cmd.includes(`--peer-cert ${ENTRY.id}=public`), 'HTTPS entry node needs the public CA pin');
   assert.match(cmd, /--service x402\/call-2-v1 --cap 2 /);
   assert.match(cmd, /--pay-max 2000$/);
   assert.match(cmd, /--pay base --pay-mainnet/);

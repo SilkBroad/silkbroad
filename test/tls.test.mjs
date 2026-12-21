@@ -42,6 +42,13 @@ test('independent CLI peers trade over pinned TLS 1.3 and refuse wrong keys, wro
       'buyer sees authenticated seller');
     await eventually(async () => JSON.parse(await cli('list', '--node', sellerOrigin, '--node-cert', sellerTLS.cert)).length,
       'seller sees authenticated bid');
+    // No node of your own: list and buy read the pinned seller's signed /v1/listings.
+    const direct = JSON.parse(await cli('list', '--peer=' + sellerPeer, pin(seller, sellerTLS.cert)));
+    assert.ok(direct.length > 0 && direct.every(l => l.publicKey === seller && l.body.side === 'offer'));
+    await assert.rejects(cli('list', '--peer=' + sellerPeer), /requires a certificate pin/);
+    const noNode = (await cli('buy', '--key', buyerKey, '--cap', '4', '--prompt', 'no node', '--peer=' + sellerPeer,
+      pin(seller, sellerTLS.cert))).split('\n').map(JSON.parse);
+    assert.equal(verify(noNode.pop(), 'receipt', seller).simulatedCharged, 3);
     const trade = ['buy', '--node', buyerOrigin, '--node-cert', buyerTLS.cert,
       '--key', buyerKey, '--cap', '4', '--prompt', 'local encryption test'];
     const frames = (await cli(...trade, '--peer=' + sellerPeer, pin(seller, sellerTLS.cert))).split('\n').map(JSON.parse);
