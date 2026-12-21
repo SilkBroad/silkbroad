@@ -1,7 +1,7 @@
 // robots.txt, sitemap.xml and llms.txt for crawlers and agents (site/discovery.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { llmsTxt, robotsTxt, sitemapXml, SITE_ORIGIN } from '../site/discovery.mjs';
+import { MCP_REGISTRY_PUBLIC_KEY, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapXml, SITE_ORIGIN } from '../site/discovery.mjs';
 import { BASE_USDC, CATALOG_PATH, ENTRY } from '../site/catalog-core.js';
 
 test('robots.txt allows crawling and names the sitemap', () => {
@@ -42,4 +42,10 @@ test('remote MCP search server is advertised in llms.txt, and server.json matche
   assert.ok(sj.description.length <= 100);
   assert.deepEqual(sj.remotes, [{ type: 'streamable-http', url: REMOTE_MCP_URL }]);
   assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes(REMOTE_MCP_ADD));
+});
+
+test('MCP Registry domain auth record is a well-formed MCPv1 ed25519 key', () => {
+  const rec = mcpRegistryAuth();
+  assert.match(rec, /^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=\n$/);
+  assert.equal(Buffer.from(MCP_REGISTRY_PUBLIC_KEY, 'base64').length, 32);
 });
