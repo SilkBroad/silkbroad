@@ -92,3 +92,31 @@ ${docs.map(p => `- [${p.title}](${origin}/docs/${p.slug}.html)`).join('\n')}
 - [Connectors](https://github.com/SilkBroad/connectors), including the x402 resale connector behind the catalog
 `;
 }
+
+// <head> tags that tell search engines and link previews (Slack, X, Discord, Telegram) what a page is: description,
+// canonical URL, Open Graph and Twitter card. path: site-relative, as in the sitemap ('' is the landing page).
+const attr = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export function headMeta({ title, description, path = '', origin = SITE_ORIGIN }) {
+  const url = `${origin}/${path}`;
+  return [
+    `<meta name="description" content="${attr(description)}">`,
+    `<link rel="canonical" href="${attr(url)}">`,
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="SilkBroad">',
+    `<meta property="og:title" content="${attr(title)}">`,
+    `<meta property="og:description" content="${attr(description)}">`,
+    `<meta property="og:url" content="${attr(url)}">`,
+    '<meta name="twitter:card" content="summary">',
+  ].map(l => `  ${l}`).join('\n');
+}
+
+// First paragraph of a rendered page as plain text, cut for a meta description.
+export function plainSummary(html, max = 160) {
+  for (const [, p] of html.matchAll(/<p>([\s\S]*?)<\/p>/g)) {
+    const text = p.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+    if (text.length < 40) continue;
+    return text.length > max ? text.slice(0, max - 3).replace(/\s+\S*$/, '') + '...' : text;
+  }
+  return '';
+}

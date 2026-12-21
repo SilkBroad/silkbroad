@@ -8,7 +8,7 @@ import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { apiSite } from './api-pages.mjs';
-import { INDEXNOW_KEY, SITE_ORIGIN, indexNowKeyPath, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles } from './discovery.mjs';
+import { INDEXNOW_KEY, SITE_ORIGIN, headMeta, indexNowKeyPath, plainSummary, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles } from './discovery.mjs';
 import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
 import { summarizeCatalog } from './status-core.js';
 
@@ -132,6 +132,7 @@ function docPage(page, i) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(page.title)} · SilkBroad docs</title>
+${headMeta({ title: `${page.title} · SilkBroad docs`, description: plainSummary(body) || `${page.title}: SilkBroad documentation.`, path: `docs/${page.slug}.html` })}
   <meta name="theme-color" content="#050b1f">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
@@ -160,8 +161,8 @@ function catalogPage(hasApis) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Catalog · SilkBroad</title>
-  <meta name="description" content="Search tens of thousands of x402 APIs sold on the SilkBroad network, each one call away, paid per call in USDC on Base.">
+  <title>x402 API catalog: pay per call in USDC, no API key · SilkBroad</title>
+${headMeta({ title: 'x402 API catalog: pay per call in USDC, no API key · SilkBroad', description: 'Search tens of thousands of x402 APIs sold on the SilkBroad network, each one call away, paid per call in USDC on Base. No account, no API key.', path: 'catalog.html' })}
   <meta name="theme-color" content="#050b1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -216,7 +217,7 @@ function statusPage() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Network status · SilkBroad</title>
-  <meta name="description" content="Live status of the SilkBroad network: the entry node, the x402 API catalog, Base mainnet settlement, and a map of every API on sale.">
+${headMeta({ title: 'Network status · SilkBroad', description: 'Live status of the SilkBroad network: the entry node, the x402 API catalog, Base mainnet settlement, and a map of every API on sale.', path: 'status.html' })}
   <meta name="theme-color" content="#050b1f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
