@@ -6,12 +6,13 @@ import { stopNodes } from './local-demo.mjs';
 const entry = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
 // `silkbroad mcp` argv for a withNodes() buyer (for SDK transports that spawn it themselves).
-export const mcpCommand = (n, cap, extra = []) => ({ command: process.execPath,
-  args: [entry, 'mcp', '--node', n.buyerOrigin, '--key', n.buyerKey, '--peer=' + n.sellerPeer, '--cap', String(cap), ...extra] });
+// noNode: no --node, so offers come from the seller's own signed listings.
+export const mcpCommand = (n, cap, extra = [], { noNode = false } = {}) => ({ command: process.execPath,
+  args: [entry, 'mcp', ...(noNode ? [] : ['--node', n.buyerOrigin]), '--key', n.buyerKey, '--peer=' + n.sellerPeer, '--cap', String(cap), ...extra] });
 
 // Spawns `silkbroad mcp` and passes f a minimal newline-delimited JSON-RPC client.
-export async function withMcp(n, cap, f, extra = []) {
-  const { command, args } = mcpCommand(n, cap, extra);
+export async function withMcp(n, cap, f, extra = [], options = {}) {
+  const { command, args } = mcpCommand(n, cap, extra, options);
   const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] });
   const waiting = new Map();
   const raw = [];

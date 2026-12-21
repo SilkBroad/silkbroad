@@ -169,6 +169,7 @@ ${header('', 'catalog')}
     <p class="sub">Every paid API the public x402 directories list for USDC on Base, sold on the SilkBroad network by the entry node.
       Pay per call, no account, no API key: the seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
     <details class="card cat-setup"><summary>One-time setup (Node.js 22+)</summary><pre id="cat-setup"></pre></details>
+    <details class="card cat-setup"><summary>For AI agents: use it as an MCP server (search_x402, buy_service)</summary><pre id="cat-mcp"></pre></details>
     <div class="cat-bar">
       <input id="cat-q" type="search" placeholder="Search: weather, translate, crypto price, scrape..." aria-label="Search the catalog" autocomplete="off">
       <select id="cat-max" aria-label="Maximum price">

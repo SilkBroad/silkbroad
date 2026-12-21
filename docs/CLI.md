@@ -500,6 +500,9 @@ Claude Desktop (`claude_desktop_config.json`):
       }
     }
 
+No node of your own: leave out `--node` and `mcp` reads each `--peer`'s own signed listings, like `buy`. `post_bid`, `list_bids` and `--review-with` still need `--node`. The copy-paste setup that buys real x402 calls from the entry node with Base mainnet USDC is on https://silkbroad.com/catalog.html and in https://silkbroad.com/llms.txt.
+
+`search_x402` searches an x402 resale catalog (default https://silkbroad.com/x402-resale/catalog.json, or `--x402-catalog URL`; refreshed at most every 10 minutes): every word of `query` must match, with optional `max_price` and `limit` (1-50). Each result has `service`, `price` (credits), `usd`, `method`, `description` and `buy_service_input` (`{ resource, input }`): put the upstream request in `input` and pass it to `buy_service` with that `service`.
 
 `buy_inference` and `buy_service` return the verified output, `price` (what the receipt charged), `listing_id` and `offer_price` (the offer the job was signed for, as `list_offers` names it), `receipt_hash`, `seller` and `settlement`.
 

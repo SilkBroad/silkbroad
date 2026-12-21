@@ -21,6 +21,7 @@ import { startNode, MAX_EXTRA_OFFERS, MAX_PEERS } from './node.mjs';
 import { GRANT_KEY_FIELD, grantKeyPair, openGrant } from './grants.mjs';
 import { MAX_PERIOD } from './passes.mjs';
 import { createMcpServer, serveStdio } from './mcp.mjs';
+import { catalogSource, DEFAULT_X402_CATALOG } from './x402-catalog.mjs';
 import { buyReview, reviewService } from './review-service.mjs';
 import { claimBook, createClaim, createResolution, sendClaim } from './claims.mjs';
 import { canonical, checkListing, createKey, decode, envelopeID, insist, integer, loadKey, MAX_CREDITS, MAX_JOB_SECONDS, MAX_MESSAGE, MAX_PASS_JOBS, parsePeer, publicID, publicKey, serviceID, sha256 } from './protocol.mjs';
@@ -72,7 +73,7 @@ const usage = `SilkBroad local prototype (no money; use only on a trusted machin
                 [--review-with KEY@URL... --review-cap SIM_CAP [--escrow-reviewer ADDR]] [--no-peer-transport]
                 # OpenAI-compatible API (GET /v1/models, POST /v1/chat/completions, /v1/completions)
                 # runs @silkbroad/openai-gateway (SilkBroad/connectors) over a child mcp
-  silkbroad mcp --node URL --key FILE --peer KEY@URL --cap SIM_CAP [--pass FILE] [--review-with KEY@URL... --review-cap SIM_CAP [--escrow-reviewer ADDR]] [--no-peer-transport]
+  silkbroad mcp [--node URL] [--x402-catalog URL] --key FILE --peer KEY@URL --cap SIM_CAP [--pass FILE] [--review-with KEY@URL... --review-cap SIM_CAP [--escrow-reviewer ADDR]] [--no-peer-transport]
                 # MCP server on stdio: list_offers, buy_inference, buy_service, post_bid, list_bids, report_seller, get_receipt
   silkbroad digest --node URL --key FILE --peer KEY@URL --cap SIM_CAP (--text TEXT | --text-stdin) [--no-peer-transport]
   silkbroad buy-batch --node URL --key FILE --peer KEY@URL --budget SIM_TOTAL --cap SIM_PER_JOB [--no-peer-transport] < prompts.json
@@ -1002,16 +1003,18 @@ async function main() {
     const [code, signal] = await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', (c, s) => resolve([c, s])); });
     process.exitCode = code ?? (signal ? 1 : 0);
   } else if (command === 'mcp') {
-    const o = opts(args, ['node', 'node-cert', 'key', 'peer', 'peer-cert', 'cap', 'pass', ...reviewOptions, ...buyerPayOptions, 'escrow-reviewer', 'escrow-seconds', ...spendOptions, ...policyOptions], ['peer', 'peer-cert', 'review-with', 'review-cert', ...policyOptions], ['no-peer-transport', 'pay-mainnet', ...policyFlags]);
+    const o = opts(args, ['node', 'node-cert', 'x402-catalog', 'key', 'peer', 'peer-cert', 'cap', 'pass', ...reviewOptions, ...buyerPayOptions, 'escrow-reviewer', 'escrow-seconds', ...spendOptions, ...policyOptions], ['peer', 'peer-cert', 'review-with', 'review-cert', ...policyOptions], ['no-peer-transport', 'pay-mainnet', ...policyFlags]);
     // #48: every buy_inference pays into the seller's review escrow and returns the reviewer's verdict for escrow-settle.
     checkAgentEscrow(o);
     const peers = peerList(o.peer, o['peer-cert']);
     insist(peers.length > 0, 'provide an expected seller with --peer');
-    const node = required(o, 'node');
+    // No --node: offers come from the pinned sellers' own signed listings, so an agent needs only the one-file CLI.
+    const node = o.node;
     await serveStdio(createMcpServer({
       // #191: --pass FILE sends every buy_inference as a zero-cap job on a saved subscription pass.
       ...subscriptionSettings(o),
-      node, nodeCertificate: certFor(node, o['node-cert']), key: loadKey(required(o, 'key')), peers,
+      node, nodeCertificate: node === undefined ? undefined : certFor(node, o['node-cert']), key: loadKey(required(o, 'key')), peers,
+      x402Catalog: catalogSource(o['x402-catalog'] ?? DEFAULT_X402_CATALOG),
       cap: credits(o.cap, 'cap'), ...reviewSettings(o), pay: await buyerPay(o), ...spendLimits(o),
       // #176: buy_inference uses the offer's signed libp2p route by default, like buy (#107).
       p2p: o['no-peer-transport'] ? undefined : await peerTransport({ optional: true }),
