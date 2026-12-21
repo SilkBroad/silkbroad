@@ -543,6 +543,9 @@ export async function startNode({
       // /local/* is operator-only: refuse it from anything but loopback even when bound publicly.
       if (req.url.startsWith('/local/') && !LOOPBACK_ADDRESSES.has(req.socket.remoteAddress)) throw new Rejection(404, 'not_found');
       if (ipLimit && !req.url.startsWith('/local/') && !ipLimit.take(req.socket.remoteAddress)) throw new Rejection(429, 'rate_limited');
+      // Public reads (signed listings, referrals, reports) are open to browser pages on other origins, such as the
+      // network status page. No credentials are involved, and /local/* never gets this header.
+      if (req.method === 'GET' && !req.url.startsWith('/local/')) res.setHeader('access-control-allow-origin', '*');
       if (req.method === 'GET' && req.url === LISTINGS) {
         sendCachedJSON(req, res, ownListings());
       } else if (req.method === 'GET' && req.url === CATALOG) {

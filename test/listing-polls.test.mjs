@@ -24,6 +24,19 @@ test('listings carry an ETag; a matching If-None-Match gets a bodiless 304', asy
   raw.resume();
 });
 
+test('public reads are open to other origins (CORS); /local/ reads are not', async t => {
+  const key = generateKeyPairSync('ed25519').privateKey;
+  const seller = await startNode({ key, listen: '127.0.0.1:0', price: 3, peers: [] });
+  t.after(() => seller.stop());
+  const listings = await exchange(seller.origin, LISTINGS);
+  assert.equal(listings.statusCode, 200);
+  assert.equal(listings.headers['access-control-allow-origin'], '*');
+  listings.resume();
+  const local = await exchange(seller.origin, CATALOG);
+  assert.equal(local.headers['access-control-allow-origin'], undefined);
+  local.resume();
+});
+
 test('an unchanged peer is polled less and less often; a change resets the pace', async t => {
   const peerKey = generateKeyPairSync('ed25519').privateKey;
   let etag = '"a"';
