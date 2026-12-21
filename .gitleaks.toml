@@ -16,4 +16,5 @@ regexes = [
   '''6317c7bfd13ff1c605cf4c9d6b0066ae555e89bc0aca7c81ef07c14a6a5782ec''', # EIP-712 domain id in a lab fixture
   '''3516f117c1dd85c51594e0942d62bbbe325b0b4f570b8f06a3c3e0521710827c''', # digest of a fixture API string
   '''d0318758fa13f4024de3ea20b711a7ac6317554f322496f8cd94e855209afb3f''', # holdout answer-key SHA-256
+  '''24ef0e53a8c9377e15bdebbe31cc3605''', # IndexNow key, public by design (served at silkbroad.com/KEY.txt)
 ]
