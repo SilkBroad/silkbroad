@@ -65,6 +65,21 @@ jobs:
             --label org.opencontainers.image.licenses=Apache-2.0 \
             -t "$IMAGE:main" -t "$IMAGE:main-${GITHUB_SHA::12}-$(date -u +%s)" .
 
+  # Tell search engines (IndexNow: Bing, Yandex, Naver, Seznam) about the site once the new image is live.
+  # Flux rolls a new site image out within ~10 minutes; the script waits for the key file before submitting.
+  indexnow:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Submit sitemap to IndexNow
+        run: node site/indexnow.mjs --wait-minutes 30
+
   deploy:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
