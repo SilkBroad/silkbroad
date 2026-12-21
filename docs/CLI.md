@@ -36,6 +36,11 @@ kill "$seller_pid" "$buyer_pid"
 wait "$seller_pid" "$buyer_pid"
 ```
 
+Without a node of your own, leave out `--node`: `list --peer ID@ORIGIN` and
+`buy --peer ID@ORIGIN ...` read that seller's own signed `/v1/listings` instead of
+your node's `/local/catalog` (`--review-with` still needs `--node`). This is how
+the catalog at https://silkbroad.com buys from the entry node.
+
 `buy` emits independently verified `chunk` envelopes as newline-delimited JSON
 and a terminal `receipt` only after verifying the complete response. Treat prior
 chunks as a partial result if the command exits unsuccessfully. At cap 2, no

@@ -4,7 +4,7 @@ import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { MAX_BATCH_INPUT, runBatch } from './agent.mjs';
-import { buy, buyService } from './buyer.mjs';
+import { buy, buyService, offerCatalog } from './buyer.mjs';
 import { earnings, journalEscrows } from './earnings.mjs';
 import { digestService, DIGEST_SERVICE, MAX_TEXT } from './digest-service.mjs';
 import { MAX_OUTPUT, mock } from './inference.mjs';
@@ -23,7 +23,7 @@ import { MAX_PERIOD } from './passes.mjs';
 import { createMcpServer, serveStdio } from './mcp.mjs';
 import { buyReview, reviewService } from './review-service.mjs';
 import { claimBook, createClaim, createResolution, sendClaim } from './claims.mjs';
-import { canonical, createKey, decode, envelopeID, insist, integer, loadKey, MAX_CREDITS, MAX_JOB_SECONDS, MAX_MESSAGE, MAX_PASS_JOBS, parsePeer, publicID, publicKey, serviceID, sha256 } from './protocol.mjs';
+import { canonical, checkListing, createKey, decode, envelopeID, insist, integer, loadKey, MAX_CREDITS, MAX_JOB_SECONDS, MAX_MESSAGE, MAX_PASS_JOBS, parsePeer, publicID, publicKey, serviceID, sha256 } from './protocol.mjs';
 import { CATALOG, LOCAL_REFERRALS, LOCAL_REPORTS, LOCAL_TRUST_LISTS, getJSON, readBytes, PUBLIC_CA } from './transport.mjs';
 import { attestOutput, checkAttestation, METHOD } from './verification.mjs';
 import { SpendLimits } from './spend-limits.mjs';
@@ -931,11 +931,16 @@ async function main() {
       attestation: await readEnvelopeFile(required(o, 'attestation')),
     }));
   } else if (command === 'list' || command === 'discover') {
-    const o = opts(args, ['node', 'node-cert', ...policyOptions], policyOptions, policyFlags);
+    const o = opts(args, ['node', 'node-cert', 'peer', 'peer-cert', ...policyOptions], ['peer', 'peer-cert', ...policyOptions], policyFlags);
     const visible = await localPolicy(o);
-    const node = required(o, 'node');
-    const listings = await getJSON(node, command === 'discover' ? LOCAL_REFERRALS : CATALOG,
-      undefined, undefined, certFor(node, o['node-cert']));
+    // `list --peer ID@ORIGIN` without --node: that seller's own signed listings (no node of your own needed).
+    const peers = peerList(o.peer, o['peer-cert']);
+    insist(command === 'list' || peers.length === 0, 'discover reads your node; use --node');
+    insist((o.node === undefined) !== (peers.length === 0), 'choose --node or --peer');
+    const node = o.node;
+    const signedBy = env => { const peer = peers.find(p => p.id === env?.publicKey); try { return Boolean(peer && checkListing(env, { peer })); } catch { return false; } };
+    const listings = node === undefined ? (await offerCatalog({ peers })).filter(signedBy)
+      : await getJSON(node, command === 'discover' ? LOCAL_REFERRALS : CATALOG, undefined, undefined, certFor(node, o['node-cert']));
     emit(rankListings(listings, visible));
   } else if (command === 'digest') {
     const o = opts(args, ['node', 'node-cert', 'key', 'peer', 'peer-cert', 'cap', 'text', ...policyOptions],
@@ -1062,15 +1067,17 @@ async function main() {
       ? new TextDecoder('utf-8', { fatal: true }).decode(await readBytes(process.stdin, MAX_PROMPT_CEILING))
       : required(o, 'prompt');
     const peers = peerList(o.peer, o['peer-cert']);
-    const node = required(o, 'node');
-    const nodeCertificate = certFor(node, o['node-cert']);
     insist(peers.length > 0, 'provide an expected seller with --peer');
+    // No --node: read the pinned sellers' own signed listings, so a newcomer needs no node of their own.
+    insist(o.node !== undefined || reviewers.length === 0, '--review-with needs --node');
+    const node = o.node, nodeCertificate = node === undefined ? undefined : certFor(node, o['node-cert']);
+    const catalog = await offerCatalog({ node, nodeCertificate, peers });
     const limits = spendLimits(o);
     if (o['peer-route'] !== undefined) {
       insist(peers.length === 1, '--peer-route takes exactly one --peer');
       const pay = await buyerPay(o), key = loadKey(required(o, 'key'));
       const result = await (await peerTransport()).buyOverPeerTransport({
-        node, nodeCertificate, key, peer: peers[0], route: o['peer-route'],
+        node, nodeCertificate, catalog, key, peer: peers[0], route: o['peer-route'],
         cap: credits(o.cap, 'cap'), prompt, service: o.service, model: o.model, onChunk: emit, visible: await localPolicy(o),
         pay, ...limits, preflight: Boolean(o.preflight), ...sessionSettings(o), ...subscriptionSettings(o),
       });
@@ -1086,7 +1093,7 @@ async function main() {
     const pay = await buyerPay(o), key = loadKey(required(o, 'key'));
     if (p2p) {
       const result = await p2p.buyOverPeerTransport({
-        node, nodeCertificate, key, peers,
+        node, nodeCertificate, catalog, key, peers,
         cap: credits(o.cap, 'cap'), prompt, service: o.service, model: o.model, onChunk: emit, visible: await localPolicy(o), pay, ...limits, preflight: Boolean(o.preflight),
         ...sessionSettings(o), ...subscriptionSettings(o),
       });
@@ -1100,7 +1107,7 @@ async function main() {
       }
     }
     const result = await buy({
-      node, nodeCertificate, key, peers,
+      node, nodeCertificate, catalog, key, peers,
       cap: credits(o.cap, 'cap'), prompt, service: o.service, model: o.model, onChunk: emit, visible: await localPolicy(o),
       preflight: Boolean(o.preflight), pay, ...sessionSettings(o), ...subscriptionSettings(o), ...limits,
     });
@@ -1152,7 +1159,10 @@ async function buyInput(o, reviewers, reviewCap) {
   if (side) input = { ...input, [GRANT_KEY_FIELD]: pair.publicKey };
   const peers = peerList(o.peer, o['peer-cert']);
   insist(peers.length > 0, 'provide an expected seller with --peer');
-  const node = required(o, 'node'), nodeCertificate = certFor(node, o['node-cert']), key = loadKey(required(o, 'key'));
+  // No --node: read the pinned sellers' own signed listings, so a newcomer needs no node of their own.
+  insist(o.node !== undefined || reviewers.length === 0, '--review-with needs --node');
+  const node = o.node, nodeCertificate = node === undefined ? undefined : certFor(node, o['node-cert']), key = loadKey(required(o, 'key'));
+  const catalog = await offerCatalog({ node, nodeCertificate, peers });
   const pay = await buyerPay(o), limits = spendLimits(o);
   // Side delivery buys only offers that say so; on-protocol buys never take one by accident.
   const target = side ? { service, delivery: 'side' } : { service };
@@ -1160,7 +1170,7 @@ async function buyInput(o, reviewers, reviewCap) {
   const p2p = httpOnly ? undefined : await peerTransport({ optional: o['peer-route'] === undefined });
   if (p2p) {
     const result = await p2p.buyOverPeerTransport({
-      node, nodeCertificate, key, peers, route: o['peer-route'], cap: credits(o.cap, 'cap'),
+      node, nodeCertificate, catalog, key, peers, route: o['peer-route'], cap: credits(o.cap, 'cap'),
       input, target, onChunk: side ? () => {} : emit, visible: await localPolicy(o), pay, ...limits, preflight: Boolean(o.preflight),
       ...sessionSettings(o), ...subscriptionSettings(o),
     });
@@ -1175,7 +1185,7 @@ async function buyInput(o, reviewers, reviewCap) {
     }
   }
   const result = await buyService({
-    node, nodeCertificate, key, peers, cap: credits(o.cap, 'cap'),
+    node, nodeCertificate, catalog, key, peers, cap: credits(o.cap, 'cap'),
     input, target, onChunk: side ? () => {} : emit, visible: await localPolicy(o), preflight: Boolean(o.preflight), pay,
     ...sessionSettings(o), ...subscriptionSettings(o), ...limits,
   });

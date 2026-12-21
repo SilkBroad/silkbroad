@@ -10,7 +10,7 @@ import { checkCharge, checkInterim, checkStep, receiptKeys } from './metering.mj
 import { PROMPT_SERVICE, serviceTarget } from './services.mjs';
 import { checkPass, isSubscription, PASS_HEADER, passHeader } from './passes.mjs';
 import { MAX_PROMPT_CEILING, outputLimit, promptLimit, validatePromptUpTo } from './limits.mjs';
-import { CATALOG, JOBS, LISTINGS, MAX_STREAM, PAID_SETTLEMENT, PAYMENT_HEADER, CREDIT_HEADER, exchange, getJSON, readJSON, readLines } from './transport.mjs';
+import { CATALOG, JOBS, LISTINGS, MAX_CATALOG, MAX_STREAM, PAID_SETTLEMENT, PAYMENT_HEADER, CREDIT_HEADER, exchange, getJSON, readJSON, readLines } from './transport.mjs';
 
 export function filterOffers(catalog, peers, cap, target = inferenceTarget(), visible = () => true) {
   const peersByKey = new Map(peers.map(peer => [peer.id, peer]));
@@ -198,9 +198,21 @@ export function sessionCap(offer, cap, maxSteps) {
 
 export class NoEligibleOffer extends Error {}
 
+// Where a buyer reads offers: its own node's /local/catalog, or, with no node of its own, the signed /v1/listings
+// of each pinned seller (a newcomer buying from the entry node needs only the one-file CLI). filterOffers still
+// checks every signature and pin; a seller that does not answer is skipped unless none answers.
+export async function offerCatalog({ node, nodeCertificate, peers }) {
+  if (node !== undefined) return getJSON(node, CATALOG, undefined, undefined, nodeCertificate);
+  insist(peers.length > 0, 'provide an expected seller with --peer');
+  const reads = await Promise.allSettled(peers.map(peer => getJSON(peer.origin, LISTINGS, MAX_CATALOG, undefined, peer.certificate)));
+  const answered = reads.filter(r => r.status === 'fulfilled' && Array.isArray(r.value));
+  if (!answered.length) throw new Error('no --peer answered with its listings: ' + reads.map(r => r.reason?.message).filter(Boolean).join('; '));
+  return answered.flatMap(r => r.value);
+}
+
 export async function buyService({
   node, peers, key, cap, input, target, label = target.service, onChunk, visible, nodeCertificate, preflight = false, pay,
-  maxSteps, onUsage, subscribe = false, pass, limits,
+  maxSteps, onUsage, subscribe = false, pass, limits, catalog,
 }) {
   integer(cap, 0, MAX_CREDITS, 'spend cap');
   insist(typeof preflight === 'boolean', 'preflight must be boolean');
@@ -214,7 +226,7 @@ export async function buyService({
   // A prompt only goes to offers whose stated prompt limit fits it (#63).
   const fits = typeof input?.prompt === 'string'
     ? ad => { try { return Buffer.byteLength(input.prompt) <= promptLimit(ad.body.details); } catch { return false; } } : () => true;
-  const offers = filterOffers(await getJSON(node, CATALOG, undefined, undefined, nodeCertificate), peers, pass === undefined ? cap : MAX_CREDITS, target, visible)
+  const offers = filterOffers(catalog ?? await offerCatalog({ node, nodeCertificate, peers }), peers, pass === undefined ? cap : MAX_CREDITS, target, visible)
     .filter(fits).filter(ad => maxSteps === undefined || isSession(ad)).filter(ad => isSubscription(ad) === wantsPeriod)
     .filter(ad => pass === undefined || ad.publicKey === pass.publicKey);
   let limited = false;
