@@ -10,6 +10,9 @@ on:
   pull_request:
     paths: ['site/**', 'docs/**', '*.md', 'integration/*/README.md', '.github/workflows/pages.yml']
   workflow_dispatch:
+  # Daily rebuild so the static API category pages (/apis/) follow the live catalog.
+  schedule:
+    - cron: '17 4 * * *'
 
 permissions:
   contents: read
@@ -45,6 +48,12 @@ jobs:
       IMAGE: ghcr.io/silkbroad/silkbroad-site
     steps:
       - uses: actions/checkout@v4
+      # Snapshot of the live catalog for the static /apis/ pages; without it the site builds without them.
+      - name: Download catalog snapshot
+        run: |
+          curl -fsS --max-time 120 https://silkbroad.com/x402-resale/catalog.json -o site/catalog-snapshot.json \
+            && node -e "const c=require('./site/catalog-snapshot.json'); if(!(c.entries?.length>0)) process.exit(1); console.log(c.entries.length, 'entries')" \
+            || { echo "::warning::no catalog snapshot, building without /apis/ pages"; rm -f site/catalog-snapshot.json; }
       - name: Build and check
         run: |
           docker buildx create --use --name multi
@@ -55,9 +64,10 @@ jobs:
           curl -fsS http://127.0.0.1:8080/site/ | grep -q SilkBroad
           curl -fsS http://127.0.0.1:8080/site/docs/index.html | grep -q SilkBroad
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/site)" = 301
+          if [ -f site/catalog-snapshot.json ]; then curl -fsS http://127.0.0.1:8080/apis/index.html | grep -q 'by category'; fi
           docker stop site
       - name: Push
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker buildx build -f site/Dockerfile --platform linux/amd64,linux/arm64 --push \
@@ -69,7 +79,7 @@ jobs:
   # Flux rolls a new site image out within ~10 minutes; the script waits for the key file before submitting.
   indexnow:
     needs: image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
