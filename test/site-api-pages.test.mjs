@@ -1,58 +1,120 @@
-// Static API category pages (site/api-pages.mjs): topic matching, ordering, escaping and links.
+// Static catalog pages (site/api-pages.mjs): categories, paging, item pages, escaping and links.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_PER_PAGE, TOPICS, indexPageHtml, topicMatcher, topicPageHtml, topicPages } from '../site/api-pages.mjs';
+import { CATEGORIES, categorize, itemName, search } from '../site/catalog-core.js';
+import { PER_PAGE, apiSite, catalogEntries, categoryPageHtml, categoryPages, indexPageHtml, indexable, itemPageHtml, related }
+  from '../site/api-pages.mjs';
 
+const id = n => n.toString(16).padStart(16, '0');
 const catalog = {
-  count: 5, updatedAt: '2026-12-21T08:00:00Z', atomsPerCredit: 1000,
+  count: 6, updatedAt: '2026-12-21T08:00:00Z', atomsPerCredit: 1000,
   entries: [
-    { id: 'w2', service: 'x402/call-5-v1', price: 5, method: 'GET', description: 'Weather forecast for a city' },
-    { id: 'w1', service: 'x402/call-2-v1', price: 2, method: 'GET', description: '7-day <b>forecast</b> & alerts', example: { city: 'Kyiv' } },
-    { id: 'm1', service: 'x402/call-2-v1', price: 2, method: 'POST', description: 'Render a bitmap' },
-    { id: 'n1', service: 'x402/call-2-v1', price: 2, method: 'GET', description: '' },
-    { id: 'g1', service: 'x402/call-3-v1', price: 3, method: 'GET', description: 'Geocode an address to maps coordinates' },
+    { id: id(1), service: 'x402/call-5-v1', price: 5, method: 'GET', description: 'Weather forecast for a city' },
+    { id: id(2), service: 'x402/call-2-v1', price: 2, method: 'GET', description: '7-day <b>forecast</b> & alerts </script>', example: { city: 'Kyiv' } },
+    { id: id(3), service: 'x402/call-2-v1', price: 2, method: 'POST', description: 'Render a bitmap' },
+    { id: id(4), service: 'x402/call-2-v1', price: 2, method: 'GET', description: '' },
+    { id: id(5), service: 'x402/call-3-v1', price: 3, method: 'GET', description: 'Geocode an address to maps coordinates' },
+    { id: id(6), service: 'x402/call-5-v1', price: 5, method: 'GET', description: 'Weather forecast for a city' },
+    { id: '../evil', service: 'x402/call-2-v1', price: 2, description: 'bad id' },
   ],
 };
 const chrome = { header: '<header></header>', footer: '<footer></footer>', origin: 'https://silkbroad.com' };
 
-test('topics have unique slugs and match at word starts only', () => {
-  assert.equal(new Set(TOPICS.map(t => t.slug)).size, TOPICS.length);
-  const geo = topicMatcher(TOPICS.find(t => t.slug === 'geo-maps'));
-  assert.ok(geo({ description: 'Geocode an address' }));
-  assert.ok(geo({ description: 'Static maps' }));
-  assert.ok(!geo({ description: 'Render a bitmap' }));
+test('every entry gets exactly one category, by the most matching words', () => {
+  assert.equal(new Set(CATEGORIES.map(c => c.slug)).size, CATEGORIES.length);
+  assert.equal(categorize({ description: 'Weather forecast by city' }), 'weather');
+  assert.equal(categorize({ description: 'Geocode an address' }), 'geo-maps');
+  assert.equal(categorize({ description: 'Static maps' }), 'geo-maps');
+  assert.equal(categorize({ description: 'Render a bitmap' }), 'other', 'words match at word starts only');
+  assert.equal(categorize({ description: '' }), 'other');
+  assert.equal(categorize({ description: 'Current conditions', example: { city: 'Kyiv' } }), 'geo-maps', 'example field names count');
+  assert.equal(categorize({ description: 'Bitcoin price and market cap' }), 'crypto-prices');
 });
 
-test('topic pages list described entries cheapest first and drop empty topics', () => {
-  const pages = topicPages(catalog);
-  const weather = pages.find(p => p.slug === 'weather');
-  assert.deepEqual(weather.entries.map(e => e.id), ['w1', 'w2']);
-  assert.equal(weather.total, 2);
-  assert.ok(pages.every(p => p.total > 0));
-  assert.ok(!pages.some(p => p.entries.some(e => e.id === 'n1')), 'entries without a description are skipped');
-  const many = { entries: Array.from({ length: MAX_PER_PAGE + 5 }, (_, i) => ({ id: `x${i}`, service: 's', price: 1, description: 'weather' })) };
-  const big = topicPages(many).find(p => p.slug === 'weather');
-  assert.equal(big.entries.length, MAX_PER_PAGE);
-  assert.equal(big.total, MAX_PER_PAGE + 5);
-  assert.deepEqual(topicPages({}), []);
+test('catalog search filters by category', () => {
+  const entries = catalogEntries(catalog);
+  assert.deepEqual(search(entries, { category: 'weather' }).map(e => e.id), [id(2), id(1), id(6)]);
+  assert.deepEqual(search(catalog.entries, { q: 'forecast', category: 'geo-maps' }), []);
 });
 
-test('a topic page is plain HTML with escaped upstream text and a working buy command', () => {
-  const weather = topicPages(catalog).find(p => p.slug === 'weather');
-  const html = topicPageHtml(weather, catalog, chrome);
+test('entries are sorted cheapest first; ids that cannot be file names are dropped', () => {
+  const entries = catalogEntries(catalog);
+  assert.ok(!entries.some(e => e.id === '../evil'));
+  assert.deepEqual(entries.map(e => e.price), [2, 2, 2, 3, 5, 5]);
+  assert.deepEqual(catalogEntries({}), []);
+});
+
+test('duplicate and empty descriptions get no page', () => {
+  const ok = indexable(catalogEntries(catalog));
+  assert.ok(ok.has(id(1)) && ok.has(id(2)));
+  assert.ok(!ok.has(id(6)), 'same text as a cheaper/earlier entry');
+  assert.ok(!ok.has(id(4)), 'no description');
+});
+
+test('category pages split into pages and drop empty categories', () => {
+  const many = { entries: Array.from({ length: PER_PAGE + 5 }, (_, i) => ({ id: id(i), service: 's', price: 1, description: 'weather' })) };
+  const [weather] = categoryPages(catalogEntries(many));
+  assert.equal(weather.slug, 'weather');
+  assert.equal(weather.total, PER_PAGE + 5);
+  assert.deepEqual(weather.pages.map(p => p.length), [PER_PAGE, 5]);
+  const html = categoryPageHtml(weather, 2, many, chrome);
+  assert.ok(html.includes('<link rel="canonical" href="https://silkbroad.com/apis/weather-2.html">'));
+  assert.ok(html.includes('(page 2 of 2)'));
+  assert.ok(html.includes('<a href="../apis/weather.html">1</a> <b>2</b>'));
+  assert.ok(categoryPages(catalogEntries(catalog)).every(c => c.total > 0));
+});
+
+test('a category page links each entry to its own page and escapes upstream text', () => {
+  const weather = categoryPages(catalogEntries(catalog)).find(c => c.slug === 'weather');
+  const html = categoryPageHtml(weather, 1, catalog, chrome);
   assert.ok(html.includes('7-day &lt;b&gt;forecast&lt;/b&gt; &amp; alerts'));
   assert.ok(!html.includes('<b>forecast'));
-  assert.ok(html.includes('<link rel="canonical" href="https://silkbroad.com/apis/weather.html">'));
-  assert.match(html, /--service x402\/call-2-v1 --cap 2 /);
-  assert.ok(html.includes('&quot;resource&quot;:&quot;w1&quot;'));
+  assert.ok(html.includes(`href="../api/${id(2)}.html"`));
   assert.ok(html.includes('from $0.002 a call'));
-  assert.ok(html.includes('2026-12-21'));
-  assert.ok(!html.includes('<script'), 'crawlers need no JavaScript');
+  assert.ok(html.includes('"@type":"BreadcrumbList"'));
+  assert.ok(!html.includes('<script type="module"'), 'crawlers need no JavaScript');
 });
 
-test('the index page links every topic page', () => {
-  const pages = topicPages(catalog);
-  const html = indexPageHtml(pages, catalog, chrome);
-  for (const p of pages) assert.ok(html.includes(`href="${p.slug}.html"`));
-  assert.ok(html.includes('5 paid APIs'));
+test('an item page has its name, price, input, buy command, structured data and related links', () => {
+  const entries = catalogEntries(catalog);
+  const weather = categoryPages(entries).find(c => c.slug === 'weather');
+  const e = entries.find(x => x.id === id(2));
+  const html = itemPageHtml(e, weather, catalog, chrome);
+  assert.ok(html.includes(`<link rel="canonical" href="https://silkbroad.com/api/${id(2)}.html">`));
+  assert.ok(html.includes('<title>7-day &lt;b&gt;forecast&lt;/b&gt; &amp; alerts &lt;/script&gt; · $0.002/call x402 API · SilkBroad</title>'));
+  assert.match(html, /--service x402\/call-2-v1 --cap 2 /);
+  assert.ok(html.includes('&quot;city&quot;: &quot;Kyiv&quot;'));
+  assert.ok(html.includes('"@type":"WebAPI"') && html.includes('"price":"0.002"'));
+  assert.ok(!html.includes('</script>"') && html.includes('\\u003c/script>'), 'upstream text cannot close the JSON-LD script');
+  assert.ok(html.includes(`href="../api/${id(1)}.html"`), 'related entries');
+  const only = indexable(entries);
+  assert.ok(!itemPageHtml(e, weather, catalog, { ...chrome, only }).includes(`api/${id(6)}.html`), 'no links to entries without a page');
+  assert.ok(categoryPageHtml(weather, 1, catalog, { ...chrome, only }).includes(`href="../catalog.html?q=${id(6)}"`));
+});
+
+test('related entries are neighbours in the category, not the entry itself', () => {
+  const many = { entries: Array.from({ length: 20 }, (_, i) => ({ id: id(i), service: 's', price: 1, description: `weather ${i}` })) };
+  const [weather] = categoryPages(catalogEntries(many));
+  const rel = related(weather.pages[0][10], weather);
+  assert.equal(rel.length, 8);
+  assert.ok(!rel.some(e => e.id === id(10)));
+});
+
+test('item names are the first sentence, cut near 70 characters', () => {
+  assert.equal(itemName({ id: 'a', description: 'Get the BTC price. Updated every minute.' }), 'Get the BTC price');
+  assert.ok(itemName({ id: 'a', description: 'word '.repeat(40) }).length <= 73);
+  assert.equal(itemName({ id: 'abc', description: '' }), 'x402 endpoint abc');
+});
+
+test('the index page links every category; apiSite writes index, category and item pages', () => {
+  const { files, cats } = apiSite(catalog, chrome);
+  const html = indexPageHtml(cats, catalog, chrome);
+  for (const c of cats) assert.ok(html.includes(`href="${c.slug}.html"`));
+  assert.ok(html.includes('6 paid APIs'));
+  const paths = files.map(f => f.path);
+  assert.equal(paths[0], 'apis/index.html');
+  assert.ok(paths.includes('apis/weather.html') && paths.includes('apis/other.html'));
+  assert.equal(files.filter(f => f.item).length, 4, 'pages only for entries with a distinct description');
+  assert.ok(paths.every(p => /^apis?\/[a-z0-9-]+\.html$/.test(p)));
+  assert.ok(!paths.includes(`api/${id(6)}.html`) && !paths.includes(`api/${id(4)}.html`));
 });

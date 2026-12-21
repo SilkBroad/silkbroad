@@ -1,7 +1,7 @@
 // robots.txt, sitemap.xml and llms.txt for crawlers and agents (site/discovery.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MCP_REGISTRY_PUBLIC_KEY, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapXml, SITE_ORIGIN } from '../site/discovery.mjs';
+import { MCP_REGISTRY_PUBLIC_KEY, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles, sitemapXml, SITE_ORIGIN } from '../site/discovery.mjs';
 import { BASE_USDC, CATALOG_PATH, ENTRY } from '../site/catalog-core.js';
 
 test('robots.txt allows crawling and names the sitemap', () => {
@@ -48,4 +48,12 @@ test('MCP Registry domain auth record is a well-formed MCPv1 ed25519 key', () =>
   const rec = mcpRegistryAuth();
   assert.match(rec, /^v=MCPv1; k=ed25519; p=[A-Za-z0-9+/]{43}=\n$/);
   assert.equal(Buffer.from(MCP_REGISTRY_PUBLIC_KEY, 'base64').length, 32);
+});
+
+test('large sitemaps are split behind a sitemap index', () => {
+  const files = sitemapFiles(['', 'a.html', 'b.html'], { max: 2 });
+  assert.deepEqual(Object.keys(files).sort(), ['sitemap.xml', 'sitemaps/1.xml', 'sitemaps/2.xml']);
+  assert.match(files['sitemap.xml'], /<sitemapindex [^>]*>\n  <sitemap><loc>https:\/\/silkbroad.com\/sitemaps\/1.xml<\/loc><\/sitemap>/);
+  assert.ok(files['sitemaps/2.xml'].includes('<loc>https://silkbroad.com/b.html</loc>'));
+  assert.ok(!files['sitemaps/1.xml'].includes('b.html'));
 });

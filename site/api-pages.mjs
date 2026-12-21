@@ -1,59 +1,55 @@
-// Static catalog pages per kind of API under /apis/, so search engines see the catalog without running JavaScript.
-// build.mjs renders them from a snapshot of the live catalog (site/catalog-snapshot.json, which the `site` workflow
-// downloads before building); without a snapshot there are no API pages. test/site-api-pages.test.mjs checks them.
-import { buyCommand, search, usd } from './catalog-core.js';
+// Static catalog pages, so search engines see the whole catalog without running JavaScript. build.mjs renders them
+// from a snapshot of the live catalog (site/catalog-snapshot.json, which the `site` workflow downloads before
+// building); without a snapshot there are none. test/site-api-pages.test.mjs checks them.
+//   /apis/index.html            every category with its count
+//   /apis/<category>[-N].html   one category, PER_PAGE entries a page, each linking to its own page
+//   /api/<id>.html              one page per catalog entry: what it does, price, example input, buy command
+import { CATEGORIES, ITEM_ID, buyCommand, categorize, itemName, itemPath, usd } from './catalog-core.js';
 
-// Each topic: page slug, title, catalog search query for "see all", and words of which ANY must appear in the
-// entry's description (lower case, whole-word prefix match).
-export const TOPICS = Object.freeze([
-  { slug: 'weather', title: 'Weather', q: 'weather', words: ['weather', 'forecast', 'temperature', 'climate'] },
-  { slug: 'crypto-prices', title: 'Crypto prices and market data', q: 'price', words: ['crypto', 'token price', 'coin', 'bitcoin', 'ethereum', 'ohlc', 'market data'] },
-  { slug: 'onchain', title: 'On-chain data and wallets', q: 'wallet', words: ['wallet', 'onchain', 'on-chain', 'blockchain', 'transaction', 'smart contract', 'nft'] },
-  { slug: 'defi-trading', title: 'DeFi and trading signals', q: 'trading', words: ['defi', 'trading', 'swap', 'liquidity', 'dex', 'signal', 'yield'] },
-  { slug: 'stocks-finance', title: 'Stocks and finance', q: 'stock', words: ['stock', 'equity', 'finance', 'financial', 'forex', 'earnings', 'sec filing'] },
-  { slug: 'web-search', title: 'Web search', q: 'search', words: ['web search', 'search engine', 'serp', 'google search', 'search the web', 'search results'] },
-  { slug: 'web-scraping', title: 'Web scraping and page fetch', q: 'scrape', words: ['scrape', 'scraping', 'scraper', 'crawl', 'extract content', 'fetch url', 'web page', 'webpage'] },
-  { slug: 'news', title: 'News', q: 'news', words: ['news', 'headline', 'article'] },
-  { slug: 'social-media', title: 'Social media', q: 'twitter', words: ['twitter', 'tweet', 'x.com', 'reddit', 'farcaster', 'social', 'tiktok', 'instagram', 'youtube'] },
-  { slug: 'llm', title: 'LLM, chat and text generation', q: 'llm', words: ['llm', 'gpt', 'chat completion', 'language model', 'claude', 'generate text', 'prompt'] },
-  { slug: 'image-generation', title: 'Image generation and vision', q: 'image', words: ['image', 'picture', 'photo', 'vision', 'ocr', 'logo'] },
-  { slug: 'audio-speech', title: 'Audio, speech and music', q: 'audio', words: ['audio', 'speech', 'voice', 'transcri', 'text-to-speech', 'tts', 'music'] },
-  { slug: 'video', title: 'Video', q: 'video', words: ['video'] },
-  { slug: 'translation', title: 'Translation and language', q: 'translat', words: ['translat', 'language detection', 'sentiment', 'summar'] },
-  { slug: 'embeddings', title: 'Embeddings and vectors', q: 'embedding', words: ['embedding', 'vector'] },
-  { slug: 'geo-maps', title: 'Maps, geocoding and places', q: 'location', words: ['geocod', 'map', 'location', 'address', 'place', 'ip lookup', 'geolocation', 'country'] },
-  { slug: 'email-phone', title: 'Email, phone and contact validation', q: 'email', words: ['email', 'phone', 'sms', 'contact', 'lead'] },
-  { slug: 'security', title: 'Security and risk checks', q: 'security', words: ['security', 'risk', 'fraud', 'scam', 'phishing', 'audit', 'malware', 'sanction'] },
-  { slug: 'sports-games', title: 'Sports, games and betting', q: 'sports', words: ['sport', 'football', 'soccer', 'nba', 'nfl', 'game', 'betting', 'odds', 'prediction market'] },
-  { slug: 'travel', title: 'Travel, flights and hotels', q: 'flight', words: ['flight', 'hotel', 'travel', 'airport', 'airline'] },
-  { slug: 'dates-utilities', title: 'Dates, math and small utilities', q: 'date', words: ['date', 'time zone', 'timezone', 'calendar', 'math', 'calculat', 'convert', 'random', 'qr code', 'uuid', 'hash'] },
-  { slug: 'research-data', title: 'Research, papers and datasets', q: 'research', words: ['research', 'paper', 'academic', 'dataset', 'patent', 'wikipedia'] },
-]);
-
-export const MAX_PER_PAGE = 100;
+export const PER_PAGE = 100;
+const RELATED = 8;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// JSON inside <script type="application/ld+json">: no way to close the script element from upstream text.
+const ldJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
+const n = x => x.toLocaleString('en-US');
 
-// Words match at the start of a word, so "map" finds "maps" but not "bitmap".
-export function topicMatcher(topic) {
-  const re = new RegExp(`(^|[^a-z0-9])(${topic.words.map(reEsc).join('|')})`, 'i');
-  return e => re.test(e.description ?? '');
+// Valid entries, cheapest first, each with its category. Entries need a 16-hex id (it becomes a file name).
+export function catalogEntries(catalog) {
+  return (Array.isArray(catalog?.entries) ? catalog.entries : [])
+    .filter(e => e && typeof e.id === 'string' && ITEM_ID.test(e.id) && typeof e.service === 'string'
+      && Number.isFinite(e.price))
+    .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))
+    .map(e => ({ ...e, category: categorize(e) }));
 }
 
-// Topic -> entries (cheapest first, those with a description), plus counts. Topics with no entries are dropped.
-export function topicPages(catalog, { max = MAX_PER_PAGE } = {}) {
-  const entries = (Array.isArray(catalog?.entries) ? catalog.entries : [])
-    .filter(e => e && typeof e.id === 'string' && typeof e.service === 'string' && Number.isFinite(e.price)
-      && typeof e.description === 'string' && e.description.trim())
-    .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id));
-  return TOPICS.map(t => {
-    const all = entries.filter(topicMatcher(t));
-    return { ...t, total: all.length, entries: all.slice(0, max), searchTotal: search(entries, { q: t.q }).length };
-  }).filter(p => p.total > 0);
+// Entries a search engine should index: they have a description, and the first one with any given description
+// (endpoints that repeat one text word for word would be duplicate pages). Only these get a page.
+export function indexable(entries) {
+  const seen = new Set();
+  const out = new Set();
+  for (const e of entries) {
+    const d = String(e.description ?? '').trim().toLowerCase();
+    if (d.length < 12 || seen.has(d)) continue;
+    seen.add(d);
+    out.add(e.id);
+  }
+  return out;
 }
 
-const pageShell = ({ title, description, body, header, footer, canonical }) => `<!DOCTYPE html>
+// Category -> its entries (cheapest first) split into pages. Empty categories are dropped.
+export function categoryPages(entries, { perPage = PER_PAGE } = {}) {
+  return CATEGORIES.map(c => {
+    const all = entries.filter(e => e.category === c.slug);
+    const pages = [];
+    for (let i = 0; i < all.length; i += perPage) pages.push(all.slice(i, i + perPage));
+    return { ...c, total: all.length, pages };
+  }).filter(c => c.total > 0);
+}
+
+export const categoryPath = (slug, page = 1) => `apis/${slug}${page > 1 ? `-${page}` : ''}.html`;
+
+const pageShell = ({ title, description, body, header, footer, canonical, ld = [] }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -61,9 +57,14 @@ const pageShell = ({ title, description, body, header, footer, canonical }) => `
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <link rel="canonical" href="${esc(canonical)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SilkBroad">
+  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(description)}">
+  <meta property="og:url" content="${esc(canonical)}">
   <meta name="theme-color" content="#050b1f">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../style.css">${ld.map(o => `\n  <script type="application/ld+json">${ldJson(o)}</script>`).join('')}
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -81,40 +82,57 @@ const snapshotNote = catalog => catalog.updatedAt
   ? `Snapshot of the catalog from ${esc(new Date(catalog.updatedAt).toISOString().slice(0, 10))}; the <a href="../catalog.html">live catalog</a> is always current.`
   : 'The <a href="../catalog.html">live catalog</a> is always current.';
 
-// One topic page. header/footer: the site's chrome for pages one folder deep.
-export function topicPageHtml(page, catalog, { header, footer, origin }) {
+const breadcrumbLd = (origin, items) => ({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${origin}/${path}` })),
+});
+
+// A compact card linking to the entry's own page (pages one folder deep: /apis/ and /api/).
+// Entries without a page of their own (see indexable) link to the live catalog search for their id.
+const itemCard = (e, apc, only) => `    <article class="card cat-item">
+      <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}<a href="../${!only || only.has(e.id) ? itemPath(e) : `catalog.html?q=${e.id}`}">${esc(itemName(e))}</a></div>
+      ${e.description ? `<p>${esc(e.description)}</p>` : ''}
+    </article>`;
+
+const pager = (cat, page) => {
+  if (cat.pages.length < 2) return '';
+  const links = cat.pages.map((_, i) => i + 1 === page
+    ? `<b>${i + 1}</b>` : `<a href="../${categoryPath(cat.slug, i + 1)}">${i + 1}</a>`);
+  return `    <nav class="cat-pager" aria-label="Pages">${links.join(' ')}</nav>`;
+};
+
+// One page of a category. header/footer: the site's chrome for pages one folder deep.
+export function categoryPageHtml(cat, page, catalog, { header, footer, origin, only }) {
   const apc = catalog.atomsPerCredit ?? 1000;
-  const cheapest = page.entries[0] ? usd(page.entries[0].price, apc) : '';
-  const items = page.entries.map(e => `    <article class="card cat-item">
-      <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b><code>${esc(e.service)}</code>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}</div>
-      <p>${esc(e.description)}</p>
-      <p class="cat-id"><code>${esc(e.id)}</code></p>
-      <details><summary>Buy one call</summary><pre>${esc(buyCommand(e, { atomsPerCredit: apc }))}</pre></details>
-    </article>`).join('\n');
-  const more = page.total > page.entries.length
-    ? `<p><a class="btn btn-ghost" href="../catalog.html?q=${encodeURIComponent(page.q)}">See all ${page.total.toLocaleString('en-US')} in the catalog</a></p>` : '';
+  const entries = cat.pages[page - 1];
+  const cheapest = cat.pages[0][0] ? usd(cat.pages[0][0].price, apc) : '';
+  const lower = cat.title.toLowerCase();
+  const pageNote = cat.pages.length > 1 ? ` (page ${page} of ${cat.pages.length})` : '';
   const body = `    <p class="fine"><a href="index.html">All API categories</a></p>
-    <h1>${esc(page.title)} APIs, pay per call</h1>
-    <p class="sub">${page.total.toLocaleString('en-US')} ${esc(page.title.toLowerCase())} endpoints from the public x402 directories, resold on the SilkBroad network${cheapest ? ` from ${cheapest} a call` : ''}.
+    <h1>${esc(cat.title)} APIs, pay per call${pageNote}</h1>
+    <p class="sub">${n(cat.total)} ${esc(lower)} endpoints from the public x402 directories, resold on the SilkBroad network${cheapest ? ` from ${cheapest} a call` : ''}.
       No account and no API key: pay each call in USDC on Base. The seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
-    <p class="fine">AI agents: search all of them with the remote MCP server <code>https://silkbroad.com/mcp</code>. To buy, do the <a href="../catalog.html">one-time setup</a>, then copy an entry's buy command. ${snapshotNote(catalog)}</p>
+    <p class="fine">Each entry has its own page with the example input and the buy command. AI agents: search all of them with the remote MCP server <code>https://silkbroad.com/mcp</code>. ${snapshotNote(catalog)}</p>
+${pager(cat, page)}
     <div class="cat-list">
-${items}
+${entries.map(e => itemCard(e, apc, only)).join('\n')}
     </div>
-    ${more}`;
+${pager(cat, page)}
+    <p><a class="btn btn-ghost" href="../catalog.html?category=${encodeURIComponent(cat.slug)}">Search ${esc(lower)} in the live catalog</a></p>`;
   return pageShell({
-    title: `${page.title} APIs, pay per call in USDC · SilkBroad`,
-    description: `${page.total} pay-per-call ${page.title.toLowerCase()} APIs, no account or API key: pay each call in USDC on Base through SilkBroad.`,
-    canonical: `${origin}/apis/${page.slug}.html`,
+    title: `${cat.title} APIs, pay per call in USDC${pageNote} · SilkBroad`,
+    description: `${cat.total} pay-per-call ${lower} APIs, no account or API key: pay each call in USDC on Base through SilkBroad.`,
+    canonical: `${origin}/${categoryPath(cat.slug, page)}`,
+    ld: [breadcrumbLd(origin, [['APIs', 'apis/index.html'], [cat.title, categoryPath(cat.slug)]])],
     body, header, footer,
   });
 }
 
-export function indexPageHtml(pages, catalog, { header, footer, origin }) {
-  const list = pages.map(p => `      <li><a href="${p.slug}.html">${esc(p.title)}</a> <span class="fine">${p.total.toLocaleString('en-US')} endpoints</span></li>`).join('\n');
+export function indexPageHtml(cats, catalog, { header, footer, origin }) {
+  const list = cats.map(c => `      <li><a href="${c.slug}.html">${esc(c.title)}</a> <span class="fine">${n(c.total)} endpoints</span></li>`).join('\n');
   const count = Number.isFinite(catalog.count) ? catalog.count : (catalog.entries?.length ?? 0);
   const body = `    <h1>Pay-per-call APIs by category</h1>
-    <p class="sub">${count.toLocaleString('en-US')} paid APIs from the public x402 directories, sold on the SilkBroad network. No account, no API key: each call is paid in USDC on Base.</p>
+    <p class="sub">${n(count)} paid APIs from the public x402 directories, sold on the SilkBroad network. No account, no API key: each call is paid in USDC on Base.</p>
     <ul class="cat-topics">
 ${list}
     </ul>
@@ -124,6 +142,91 @@ ${list}
     title: 'Pay-per-call APIs by category · SilkBroad',
     description: 'Browse tens of thousands of x402 APIs by category: weather, crypto prices, web search, scraping, LLMs, images and more, each paid per call in USDC on Base.',
     canonical: `${origin}/apis/index.html`,
+    ld: [breadcrumbLd(origin, [['APIs', 'apis/index.html']])],
     body, header, footer,
   });
+}
+
+// Entries near this one in its category (same price band first), for links between item pages.
+// only: ids that have a page (indexable ones), so every link works.
+export function related(entry, cat, only) {
+  const all = only ? cat.pages.flat().filter(e => e.id === entry.id || only.has(e.id)) : cat.pages.flat();
+  const i = all.findIndex(e => e.id === entry.id);
+  const out = [];
+  for (let d = 1; out.length < RELATED && (i - d >= 0 || i + d < all.length); d++) {
+    if (i + d < all.length) out.push(all[i + d]);
+    if (out.length < RELATED && i - d >= 0) out.push(all[i - d]);
+  }
+  return out;
+}
+
+// One catalog entry's own page.
+export function itemPageHtml(entry, cat, catalog, { header, footer, origin, only }) {
+  const apc = catalog.atomsPerCredit ?? 1000;
+  const price = usd(entry.price, apc);
+  const name = itemName(entry);
+  const canonical = `${origin}/${itemPath(entry)}`;
+  const desc = entry.description
+    ? `${entry.description.slice(0, 120)}${entry.description.length > 120 ? '...' : ''} Pay per call: ${price} in USDC on Base, no API key.`
+    : `A pay-per-call x402 ${cat.title.toLowerCase()} API: ${price} a call in USDC on Base, no account or API key.`;
+  const input = { resource: entry.id, input: entry.example ?? {} };
+  const rel = related(entry, cat, only);
+  const body = `    <p class="fine"><a href="../apis/index.html">APIs</a> › <a href="../${categoryPath(cat.slug)}">${esc(cat.title)}</a></p>
+    <h1>${esc(name)}</h1>
+    <p class="sub">${entry.description ? esc(entry.description) : 'This endpoint has no description in the x402 directories.'}</p>
+    <div class="card cat-item">
+      <dl class="cat-facts">
+        <dt>Price</dt><dd><b class="cat-price">${price}</b> a call, in USDC on Base</dd>
+        <dt>Category</dt><dd><a href="../${categoryPath(cat.slug)}">${esc(cat.title)}</a></dd>${entry.method ? `
+        <dt>Upstream method</dt><dd>${esc(entry.method)}</dd>` : ''}
+        <dt>SilkBroad service</dt><dd><code>${esc(entry.service)}</code></dd>
+        <dt>Catalog id</dt><dd><code>${esc(entry.id)}</code></dd>
+      </dl>
+    </div>
+    <h2>Call it</h2>
+    <p>No account and no API key: the SilkBroad entry node resells this x402 endpoint and you pay each call in USDC on Base.
+      The seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
+    <p>Input for this endpoint${entry.example ? ' (the example from its listing)' : ''}:</p>
+    <pre>${esc(JSON.stringify(input, null, 2))}</pre>
+    <details class="card cat-setup" open><summary>Buy one call from the command line</summary><pre>${esc(buyCommand(entry, { atomsPerCredit: apc }))}</pre>
+      <p class="fine">First do the <a href="../catalog.html">one-time setup</a> (one file, Node.js 22+, a Base wallet with a little USDC).</p></details>
+    <p class="fine">AI agents: find it with the remote MCP server <code>https://silkbroad.com/mcp</code> (tool <code>search_x402</code>, query <code>${esc(entry.id)}</code>),
+      then buy with the local SilkBroad MCP server's <code>buy_service</code>. The description comes from the x402 directories, written by the upstream seller.</p>${rel.length ? `
+    <h2>More ${esc(cat.title.toLowerCase())} APIs</h2>
+    <ul class="cat-related">
+${rel.map(e => `      <li><a href="../${itemPath(e)}">${esc(itemName(e))}</a> <span class="fine">${usd(e.price, apc)}</span></li>`).join('\n')}
+    </ul>` : ''}
+    <p class="fine">${snapshotNote(catalog)}</p>`;
+  return pageShell({
+    title: `${name} · ${price}/call x402 API · SilkBroad`,
+    description: desc,
+    canonical, header, footer, body,
+    ld: [
+      breadcrumbLd(origin, [['APIs', 'apis/index.html'], [cat.title, categoryPath(cat.slug)], [name, itemPath(entry)]]),
+      {
+        '@context': 'https://schema.org', '@type': 'WebAPI', name, url: canonical,
+        ...(entry.description ? { description: entry.description } : {}),
+        category: cat.title,
+        provider: { '@type': 'Organization', name: 'SilkBroad', url: origin },
+        offers: { '@type': 'Offer', price: (entry.price * apc / 1e6).toFixed(3), priceCurrency: 'USD', url: canonical },
+      },
+    ],
+  });
+}
+
+// Everything to write: [{ path, html, item? }] for the index, every category page, and a page for each indexable
+// entry (tens of thousands of files; entries without one redirect to the catalog search, see nginx.conf).
+export function apiSite(catalog, chrome) {
+  const entries = catalogEntries(catalog);
+  const cats = categoryPages(entries);
+  const only = indexable(entries);
+  const opts = { ...chrome, only };
+  const files = [{ path: 'apis/index.html', html: indexPageHtml(cats, catalog, chrome) }];
+  for (const c of cats) {
+    c.pages.forEach((_, i) => files.push({ path: categoryPath(c.slug, i + 1), html: categoryPageHtml(c, i + 1, catalog, opts) }));
+    for (const e of c.pages.flat()) {
+      if (only.has(e.id)) files.push({ path: itemPath(e), html: itemPageHtml(e, c, catalog, opts), item: true });
+    }
+  }
+  return { files, cats, entries };
 }

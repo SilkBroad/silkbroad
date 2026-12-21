@@ -25,6 +25,21 @@ export function sitemapXml(paths, origin = SITE_ORIGIN) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
+// A sitemap holds at most 50,000 URLs; larger sites list several sitemaps in a sitemap index at /sitemap.xml.
+export const SITEMAP_MAX = 10000;
+export function sitemapIndexXml(files, origin = SITE_ORIGIN) {
+  const maps = files.map(f => `  <sitemap><loc>${xmlEsc(`${origin}/${f}`)}</loc></sitemap>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${maps}\n</sitemapindex>\n`;
+}
+
+// paths -> { 'sitemap.xml': index, 'sitemaps/N.xml': urlset } with at most `max` URLs in each.
+export function sitemapFiles(paths, { origin = SITE_ORIGIN, max = SITEMAP_MAX } = {}) {
+  const files = {};
+  for (let i = 0; i * max < paths.length; i++) files[`sitemaps/${i + 1}.xml`] = sitemapXml(paths.slice(i * max, (i + 1) * max), origin);
+  files['sitemap.xml'] = sitemapIndexXml(Object.keys(files), origin);
+  return files;
+}
+
 // docs: [{ slug, title }] pages under docs/.
 export function llmsTxt(docs, origin = SITE_ORIGIN) {
   const example = { id: 'CATALOG_ID', service: 'x402/call-2-v1', price: 2 };

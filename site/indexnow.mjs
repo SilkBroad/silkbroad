@@ -31,11 +31,35 @@ async function liveText(url, expected, fetchImpl) {
   } catch { return false; }
 }
 
+// Every page URL in the live sitemap; follows a sitemap index (<sitemapindex>) one level down, own host only.
+export async function liveSitemapUrls(origin, fetchImpl) {
+  const read = async url => {
+    const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
+    return res.text();
+  };
+  const xml = await read(`${origin}/sitemap.xml`);
+  if (!/<sitemapindex[\s>]/.test(xml)) return sitemapUrls(xml, origin);
+  const urls = [];
+  for (const map of sitemapUrls(xml, origin)) urls.push(...sitemapUrls(await read(map), origin));
+  return urls;
+}
+
+// Item pages (/api/<id>.html) are many and rarely change, so they are submitted only when new; every other page is
+// resubmitted on each rollout.
+const ITEM_PAGE = /\/api\/[0-9a-f]{16}\.html$/;
+export const toSubmit = (now, before) => now.filter(u => !ITEM_PAGE.test(u) || !before.has(u));
+
 // build: when set, also wait until the live site's /build.txt names this build (the commit the image was built from),
-// so the sitemap submitted is the new one and not the one still being served.
+// so the sitemap submitted is the new one and not the one still being served. With build, the sitemap still live
+// before the rollout tells which item pages are new.
 export async function submit({ origin = SITE_ORIGIN, key = INDEXNOW_KEY, build, waitMinutes = 0, dryRun = false,
   fetch: fetchImpl = globalThis.fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), log = console.log } = {}) {
   const deadline = Date.now() + waitMinutes * 60_000;
+  let before = new Set();
+  if (build && !(await liveText(`${origin}/build.txt`, build, fetchImpl))) {
+    before = new Set(await liveSitemapUrls(origin, fetchImpl).catch(() => []));
+  }
   while (!(await liveText(`${origin}/${indexNowKeyPath(key)}`, key, fetchImpl))) {
     if (Date.now() >= deadline) throw new Error(`${origin}/${indexNowKeyPath(key)} does not serve the IndexNow key`);
     log('waiting for the site to serve the IndexNow key');
@@ -46,18 +70,24 @@ export async function submit({ origin = SITE_ORIGIN, key = INDEXNOW_KEY, build, 
     log(`waiting for build ${build} to go live`);
     await sleep(30_000);
   }
-  const sitemap = await fetchImpl(`${origin}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) });
-  if (!sitemap.ok) throw new Error('sitemap.xml answered HTTP ' + sitemap.status);
-  const payload = indexNowPayload(sitemapUrls(await sitemap.text(), origin), { origin, key });
-  log(`submitting ${payload.urlList.length} URLs to IndexNow`);
-  if (dryRun) return { status: null, payload };
-  const res = await fetchImpl(INDEXNOW_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify(payload), signal: AbortSignal.timeout(30_000) });
-  const text = (await res.text()).slice(0, 500);
-  log(`IndexNow answered HTTP ${res.status}${text ? ': ' + text : ''}`);
-  // 200 OK and 202 Accepted (key check pending) both mean the submission was taken.
-  if (res.status !== 200 && res.status !== 202) throw new Error('IndexNow refused the submission: HTTP ' + res.status);
-  return { status: res.status, payload };
+  const all = await liveSitemapUrls(origin, fetchImpl);
+  const urls = toSubmit(all, before);
+  log(`submitting ${urls.length} of ${all.length} sitemap URLs to IndexNow`);
+  let status = null;
+  const payloads = [];
+  for (let i = 0; i < urls.length; i += 10000) {
+    const payload = indexNowPayload(urls.slice(i, i + 10000), { origin, key });
+    payloads.push(payload);
+    if (dryRun) continue;
+    const res = await fetchImpl(INDEXNOW_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(60_000) });
+    const text = (await res.text()).slice(0, 500);
+    log(`IndexNow answered HTTP ${res.status} for ${payload.urlList.length} URLs${text ? ': ' + text : ''}`);
+    // 200 OK and 202 Accepted (key check pending) both mean the submission was taken.
+    if (res.status !== 200 && res.status !== 202) throw new Error('IndexNow refused the submission: HTTP ' + res.status);
+    status = res.status;
+  }
+  return { status, payload: payloads[0], payloads };
 }
 
 const main = process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;

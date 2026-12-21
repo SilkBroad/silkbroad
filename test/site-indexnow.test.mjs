@@ -1,8 +1,8 @@
 // IndexNow submission of the sitemap (site/indexnow.mjs) and the key file the site serves (site/discovery.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INDEXNOW_KEY, SITE_ORIGIN, indexNowKeyPath, sitemapXml } from '../site/discovery.mjs';
-import { INDEXNOW_ENDPOINT, indexNowPayload, sitemapUrls, submit } from '../site/indexnow.mjs';
+import { INDEXNOW_KEY, SITE_ORIGIN, indexNowKeyPath, sitemapFiles, sitemapXml } from '../site/discovery.mjs';
+import { INDEXNOW_ENDPOINT, indexNowPayload, sitemapUrls, submit, toSubmit } from '../site/indexnow.mjs';
 
 test('the IndexNow key is 32 hex characters served at /KEY.txt', () => {
   assert.match(INDEXNOW_KEY, /^[0-9a-f]{32}$/);
@@ -55,6 +55,35 @@ test('submit waits until the live site serves the new build', async () => {
   let slept = 0;
   const out = await submit({ fetch: f, build: 'new', waitMinutes: 10, sleep: async () => { slept++; }, log: () => {} });
   assert.equal(out.status, 202);
-  assert.equal(slept, 3);
+  assert.equal(slept, 2, 'the first build check happens before the wait, to read the old sitemap');
   await assert.rejects(submit({ fetch: fakeFetch({ buildLiveAfter: 99 }).f, build: 'new', waitMinutes: 0, sleep: async () => {}, log: () => {} }), /does not name build new/);
+});
+
+test('item pages are submitted only when new; other pages every time', () => {
+  const o = SITE_ORIGIN;
+  const before = new Set([`${o}/`, `${o}/api/0123456789abcdef.html`]);
+  assert.deepEqual(toSubmit([`${o}/`, `${o}/apis/weather.html`, `${o}/api/0123456789abcdef.html`, `${o}/api/fedcba9876543210.html`], before),
+    [`${o}/`, `${o}/apis/weather.html`, `${o}/api/fedcba9876543210.html`]);
+});
+
+test('submit follows a sitemap index, diffs against the old sitemap and posts at most 10,000 URLs a request', async () => {
+  const ids = n => Array.from({ length: n }, (_, i) => `api/${i.toString(16).padStart(16, '0')}.html`);
+  const oldMaps = sitemapFiles(['', ...ids(3)]);
+  const newMaps = sitemapFiles(['', 'apis/index.html', ...ids(12003)], { max: 5000 });
+  let live = 'old', buildChecks = 0;
+  const posts = [];
+  const f = async (url, init = {}) => {
+    const path = url.slice(SITE_ORIGIN.length + 1);
+    if (url === INDEXNOW_ENDPOINT) { posts.push(JSON.parse(init.body)); return new Response('', { status: 200 }); }
+    if (path === `${INDEXNOW_KEY}.txt`) return new Response(INDEXNOW_KEY);
+    if (path === 'build.txt') { if (buildChecks++ === 1) live = 'new'; return new Response(live); }
+    const maps = live === 'old' ? oldMaps : newMaps;
+    return maps[path] ? new Response(maps[path]) : new Response('', { status: 404 });
+  };
+  const out = await submit({ fetch: f, build: 'new', waitMinutes: 1, sleep: async () => {}, log: () => {} });
+  assert.equal(out.status, 200);
+  assert.deepEqual(posts.map(p => p.urlList.length), [10000, 2002]);
+  const sent = posts.flatMap(p => p.urlList);
+  assert.ok(sent.includes(`${SITE_ORIGIN}/`) && sent.includes(`${SITE_ORIGIN}/apis/index.html`));
+  assert.ok(!sent.includes(`${SITE_ORIGIN}/${ids(1)[0]}`), 'an item page already live is not resubmitted');
 });
