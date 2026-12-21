@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs';
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
-import { apiSite } from './api-pages.mjs';
+import { apiSite, landingCategories } from './api-pages.mjs';
 import { INDEXNOW_KEY, SITE_ORIGIN, headMeta, indexNowKeyPath, plainSummary, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles } from './discovery.mjs';
 import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
 import { summarizeCatalog } from './status-core.js';
@@ -86,6 +86,10 @@ function render(md, srcFile) {
   return marked.parse(md);
 }
 
+// Static per-category API pages come from a catalog snapshot (the `site` workflow downloads it before building).
+const snapshot = process.env.SITE_CATALOG || join(here, 'catalog-snapshot.json');
+const hasSnapshot = existsSync(snapshot);
+
 const header = (prefix, active) => `
   <header class="nav">
     <div class="wrap nav-inner">
@@ -95,7 +99,8 @@ const header = (prefix, active) => `
       <nav class="nav-links" aria-label="Main">
         <a href="${prefix}index.html#how">How it works</a>
         <a href="${prefix}index.html#features">Features</a>
-        <a href="${prefix}catalog.html"${active === 'catalog' ? ' class="active"' : ''}>Catalog</a>
+        <a href="${prefix}catalog.html"${active === 'catalog' ? ' class="active"' : ''}>Catalog</a>${hasSnapshot ? `
+        <a href="${prefix}apis/index.html"${active === 'apis' ? ' class="active"' : ''}>APIs</a>` : ''}
         <a href="${prefix}docs/index.html"${active === 'docs' ? ' class="active"' : ''}>Docs</a>
         <a href="${prefix}status.html"${active === 'status' ? ' class="active"' : ''}>Status</a>
       </nav>
@@ -319,13 +324,13 @@ for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-co
 writeFileSync(join(out, '.nojekyll'), '');
 PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPage(p, i)));
 
-// Static per-category API pages from a catalog snapshot (the `site` workflow downloads it before building).
-const snapshot = process.env.SITE_CATALOG || join(here, 'catalog-snapshot.json');
 const apiPaths = [];
-if (existsSync(snapshot)) {
+let landingApis = '';
+if (hasSnapshot) {
   const catalog = JSON.parse(readFileSync(snapshot, 'utf8'));
-  const chrome = { header: header('../', 'catalog'), footer: footer('../'), origin: SITE_ORIGIN };
+  const chrome = { header: header('../', 'apis'), footer: footer('../'), origin: SITE_ORIGIN };
   const { files, cats, entries } = apiSite(catalog, chrome);
+  landingApis = landingCategories(cats, catalog);
   writeFileSync(join(out, 'status-snapshot.json'), JSON.stringify(summarizeCatalog({ ...catalog, entries })));
   mkdirSync(join(out, 'apis'), { recursive: true });
   mkdirSync(join(out, 'api'), { recursive: true });
@@ -344,6 +349,10 @@ if (existsSync(snapshot)) {
   const other = entries.filter(e => e.category === 'other' && e.description);
   for (const e of other.filter((_, i) => i % Math.max(1, Math.floor(other.length / 150)) === 0).slice(0, 150)) console.log('  other: ' + e.description.slice(0, 140));
 }
+// The landing page links every category hub in plain HTML, so crawlers reach them from the home page too.
+writeFileSync(join(out, 'index.html'), readFileSync(join(out, 'index.html'), 'utf8')
+  .replace('<!-- api-categories -->', landingApis)
+  .replace('<a href="catalog.html">Catalog</a>', `<a href="catalog.html">Catalog</a>${landingApis ? '\n        <a href="apis/index.html">APIs</a>' : ''}`));
 writeFileSync(join(out, 'catalog.html'), catalogPage(apiPaths.length > 0));
 writeFileSync(join(out, 'status.html'), statusPage());
 writeFileSync(join(out, 'robots.txt'), robotsTxt());

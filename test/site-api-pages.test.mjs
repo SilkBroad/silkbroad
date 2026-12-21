@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES, categorize, itemName, search } from '../site/catalog-core.js';
-import { PER_PAGE, apiSite, catalogEntries, categoryPageHtml, categoryPages, indexPageHtml, indexable, itemPageHtml, related }
+import { PER_PAGE, apiSite, catalogEntries, categoryPageHtml, categoryPages, indexPageHtml, indexable, itemPageHtml, landingCategories, related }
   from '../site/api-pages.mjs';
 
 const id = n => n.toString(16).padStart(16, '0');
@@ -117,4 +117,19 @@ test('the index page links every category; apiSite writes index, category and it
   assert.equal(files.filter(f => f.item).length, 4, 'pages only for entries with a distinct description');
   assert.ok(paths.every(p => /^apis?\/[a-z0-9-]+\.html$/.test(p)));
   assert.ok(!paths.includes(`api/${id(6)}.html`) && !paths.includes(`api/${id(4)}.html`));
+});
+
+test('the landing page section links every category hub, biggest first', () => {
+  const cats = categoryPages(catalogEntries(catalog));
+  const html = landingCategories(cats, catalog);
+  const links = [...html.matchAll(/<li><a href="apis\/([a-z0-9-]+)\.html">/g)].map(m => m[1]);
+  assert.deepEqual(new Set(links), new Set(cats.map(c => c.slug)));
+  assert.equal(links[0], 'weather', 'largest category first');
+  assert.match(html, /6 pay-per-call APIs/);
+  assert.equal(landingCategories([], catalog), '');
+});
+
+test('the landing page has a slot for the category section', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.ok(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8').includes('<!-- api-categories -->'));
 });
