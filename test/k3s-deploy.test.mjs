@@ -69,3 +69,13 @@ test('CI publishes arm64 images with a build-ordered tag for Flux image automati
   assert.match(workflow, /-t "\$IMAGE:main-\$SHA-\$\(date -u \+%s\)"/);
   assert.match(dockerfile, /^FROM --platform=\$BUILDPLATFORM node:22-slim AS deps$/m);
 });
+
+test('CI builds the node image only when a file in it changes, and always then', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/image.yml'), 'utf8');
+  const paths = [...workflow.match(/^ {4}paths:\n((?: {6}- '.+'\n)+)/m)[1].matchAll(/- '(.+)'/g)].map(m => m[1]);
+  const covered = file => paths.some(p => p.endsWith('/**') ? `${file}/`.startsWith(p.slice(0, -2)) : p === file);
+  const copied = [...dockerfile.matchAll(/^COPY (?!--from)(.+) \S+$/gm)].flatMap(m => m[1].split(' '));
+  assert.ok(copied.includes('src'));
+  for (const file of [...copied, 'deploy/k3s/Dockerfile']) assert.ok(covered(file), file);
+  for (const file of ['site/index.html', 'docs/CLI.md', 'README.md', 'test/k3s-deploy.test.mjs']) assert.ok(!covered(file), file);
+});

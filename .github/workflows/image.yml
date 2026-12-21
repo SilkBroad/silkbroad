@@ -1,11 +1,23 @@
 name: image
 
-# Publishes the deploy/k3s node image to GHCR on every push to main, with the workflow's own token, for amd64 and
-# arm64 (Raspberry Pi clusters). Tags: main, sha-<commit>, and main-<commit>-<unix time of the build>, which sorts by build for
+# Publishes the deploy/k3s node image to GHCR on every push to main that changes a file in the image, with the
+# workflow's own token, for amd64 and arm64 (Raspberry Pi clusters). Tags: main, sha-<commit>, and main-<commit>-<unix time of the build>, which sorts by build for
 # Flux image automation (ImagePolicy pattern ^main-[a-f0-9]+-(?P<ts>[0-9]+)$, numerical ascending).
+# Each new tag restarts the nodes that follow it, so site, docs and test changes must not build one: `paths` lists what
+# deploy/k3s/Dockerfile copies (test/k3s-deploy.test.mjs checks it). Run it by hand to pick up a new base image.
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'integration/peer-transport/**'
+      - 'integration/testnet-payment/**'
+      - 'package.json'
+      - 'LICENSE'
+      - 'deploy/k3s/Dockerfile'
+      - 'scripts/image-x402-smoke.sh'
+      - '.github/workflows/image.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,6 +29,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
