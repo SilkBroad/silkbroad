@@ -355,6 +355,16 @@ writeFileSync(join(out, '.well-known', 'mcp-registry-auth'), mcpRegistryAuth());
 writeFileSync(join(out, 'server.json'), JSON.stringify(serverJson(), null, 2) + '\n');
 // Cache busting: Cloudflare and browsers keep style.css and the page scripts for hours, so every built HTML page
 // (item pages excepted: they are stored gzipped) asks for them with ?v=<content hash>, a new URL on each change.
+// Modules the page scripts import get the same treatment inside the scripts, or a browser holding an old copy of
+// catalog-core.js would fail to load the new status.js (a missing export stops the whole module graph).
+const hash = f => createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10);
+for (const core of ['catalog-core.js', 'status-core.js']) {
+  const v = hash(core);
+  for (const f of ['catalog.js', 'status.js', 'status-core.js'].filter(f => f !== core)) {
+    const path = join(out, f);
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll(`from './${core}'`, `from './${core}?v=${v}'`));
+  }
+}
 const ASSETS = ['style.css', 'main.js', 'catalog.js', 'status.js'];
 const version = Object.fromEntries(ASSETS.map(f => [f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10)]));
 const assetRe = new RegExp(`((?:href|src)="(?:\\.\\./)?)(${ASSETS.map(f => f.replace('.', '\\.')).join('|')})"`, 'g');
