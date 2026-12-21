@@ -2,6 +2,8 @@
 // rendered from the repository's Markdown, so docs/ stays the single source of truth.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
@@ -351,4 +353,16 @@ writeFileSync(join(out, indexNowKeyPath()), INDEXNOW_KEY);
 mkdirSync(join(out, '.well-known'), { recursive: true });
 writeFileSync(join(out, '.well-known', 'mcp-registry-auth'), mcpRegistryAuth());
 writeFileSync(join(out, 'server.json'), JSON.stringify(serverJson(), null, 2) + '\n');
+// Cache busting: Cloudflare and browsers keep style.css and the page scripts for hours, so every built HTML page
+// (item pages excepted: they are stored gzipped) asks for them with ?v=<content hash>, a new URL on each change.
+const ASSETS = ['style.css', 'main.js', 'catalog.js', 'status.js'];
+const version = Object.fromEntries(ASSETS.map(f => [f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10)]));
+const assetRe = new RegExp(`((?:href|src)="(?:\\.\\./)?)(${ASSETS.map(f => f.replace('.', '\\.')).join('|')})"`, 'g');
+for (const dir of ['', 'docs', 'apis']) {
+  if (!existsSync(join(out, dir))) continue;
+  for (const f of readdirSync(join(out, dir)).filter(f => f.endsWith('.html'))) {
+    const path = join(out, dir, f);
+    writeFileSync(path, readFileSync(path, 'utf8').replace(assetRe, (_, pre, name) => `${pre}${name}?v=${version[name]}"`));
+  }
+}
 console.log(`Built ${PAGES.length} docs pages and the landing page into ${relative(process.cwd(), out) || '.'}`);
