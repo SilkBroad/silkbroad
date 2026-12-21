@@ -337,3 +337,4 @@ h3 { margin: 0; font-size: 1.15rem; letter-spacing: -.015em; }
 .cat-price { color: var(--cyan); }
 .cat-method, .cat-id { color: var(--muted); font-size: 13px; }
 .cat-item summary, .cat-setup summary { cursor: pointer; color: var(--blue-1); }
+.cat-topics { columns: 2 260px; padding-left: 18px; line-height: 1.9; }
