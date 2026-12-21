@@ -54,8 +54,6 @@ jobs:
           curl -fsS --max-time 120 https://silkbroad.com/x402-resale/catalog.json -o site/catalog-snapshot.json \
             && node -e "const c=require('./site/catalog-snapshot.json'); if(!(c.entries?.length>0)) process.exit(1); console.log(c.entries.length, 'entries')" \
             || { echo "::warning::no catalog snapshot, building without /apis/ pages"; rm -f site/catalog-snapshot.json; }
-      - name: TEMP dump catalog descriptions
-        run: node -e "const c=require('./site/catalog-snapshot.json'); for (const e of c.entries) console.log('DUMP\t'+e.id+'\t'+e.price+'\t'+Object.keys(e.example??{}).join(',')+'\t'+(e.description??'').replace(/\s+/g,' '))" || true
       - name: Build and check
         run: |
           docker buildx create --use --name multi
@@ -68,8 +66,9 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/site)" = 301
           if [ -f site/catalog-snapshot.json ]; then
             curl -fsS http://127.0.0.1:8080/apis/index.html | grep -q 'by category'
-            item=$(docker exec site sh -c 'ls /usr/share/nginx/html/api | head -1')
+            item=$(docker exec site sh -c 'ls /usr/share/nginx/html/api | head -1'); item=${item%.gz}
             curl -fsS "http://127.0.0.1:8080/api/$item" | grep -q '"@type":"WebAPI"'
+            curl -fsS --compressed "http://127.0.0.1:8080/api/$item" | grep -q '"@type":"WebAPI"'
             echo "$(docker exec site sh -c 'ls /usr/share/nginx/html/api | wc -l') item pages, $(docker exec site du -sh /usr/share/nginx/html | cut -f1) site"
           fi
           test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/api/ffffffffffffffff.html)" = "http://127.0.0.1:8080/catalog.html?q=ffffffffffffffff"

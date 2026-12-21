@@ -10,7 +10,7 @@ const catalog = {
   count: 6, updatedAt: '2026-12-21T08:00:00Z', atomsPerCredit: 1000,
   entries: [
     { id: id(1), service: 'x402/call-5-v1', price: 5, method: 'GET', description: 'Weather forecast for a city' },
-    { id: id(2), service: 'x402/call-2-v1', price: 2, method: 'GET', description: '7-day <b>forecast</b> & alerts </script>', example: { city: 'Kyiv' } },
+    { id: id(2), service: 'x402/call-2-v1', price: 2, method: 'GET', description: '7-day <b>forecast</b> & weather alerts </script>', example: { city: 'Kyiv' } },
     { id: id(3), service: 'x402/call-2-v1', price: 2, method: 'POST', description: 'Render a bitmap' },
     { id: id(4), service: 'x402/call-2-v1', price: 2, method: 'GET', description: '' },
     { id: id(5), service: 'x402/call-3-v1', price: 3, method: 'GET', description: 'Geocode an address to maps coordinates' },
@@ -67,7 +67,7 @@ test('category pages split into pages and drop empty categories', () => {
 test('a category page links each entry to its own page and escapes upstream text', () => {
   const weather = categoryPages(catalogEntries(catalog)).find(c => c.slug === 'weather');
   const html = categoryPageHtml(weather, 1, catalog, chrome);
-  assert.ok(html.includes('7-day &lt;b&gt;forecast&lt;/b&gt; &amp; alerts'));
+  assert.ok(html.includes('7-day &lt;b&gt;forecast&lt;/b&gt; &amp; weather alerts'));
   assert.ok(!html.includes('<b>forecast'));
   assert.ok(html.includes(`href="../api/${id(2)}.html"`));
   assert.ok(html.includes('from $0.002 a call'));
@@ -81,7 +81,7 @@ test('an item page has its name, price, input, buy command, structured data and 
   const e = entries.find(x => x.id === id(2));
   const html = itemPageHtml(e, weather, catalog, chrome);
   assert.ok(html.includes(`<link rel="canonical" href="https://silkbroad.com/api/${id(2)}.html">`));
-  assert.ok(html.includes('<title>7-day &lt;b&gt;forecast&lt;/b&gt; &amp; alerts &lt;/script&gt; · $0.002/call x402 API · SilkBroad</title>'));
+  assert.ok(html.includes('<title>7-day &lt;b&gt;forecast&lt;/b&gt; &amp; weather alerts &lt;/script&gt; · $0.002/call x402 API · SilkBroad</title>'));
   assert.match(html, /--service x402\/call-2-v1 --cap 2 /);
   assert.ok(html.includes('&quot;city&quot;: &quot;Kyiv&quot;'));
   assert.ok(html.includes('"@type":"WebAPI"') && html.includes('"price":"0.002"'));

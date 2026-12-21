@@ -1,6 +1,7 @@
 // Builds the static site into site/_site: the landing page plus documentation pages
 // rendered from the repository's Markdown, so docs/ stays the single source of truth.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
@@ -209,7 +210,12 @@ if (existsSync(snapshot)) {
   const { files, cats, entries } = apiSite(catalog, chrome);
   mkdirSync(join(out, 'apis'), { recursive: true });
   mkdirSync(join(out, 'api'), { recursive: true });
-  for (const f of files) writeFileSync(join(out, f.path), f.html);
+  // Item pages are tens of thousands of files: they are stored gzipped only (about a third of the disk), and nginx
+  // serves them with gzip_static, unpacking for the rare client that does not take gzip (nginx.conf).
+  for (const f of files) {
+    if (f.item) writeFileSync(join(out, f.path + '.gz'), gzipSync(f.html, { level: 9 }));
+    else writeFileSync(join(out, f.path), f.html);
+  }
   // Category pages first, so a crawler reading the sitemap in order finds the hubs before the leaves.
   apiPaths.push(...files.filter(f => !f.item).map(f => f.path), ...files.filter(f => f.item).map(f => f.path));
   const items = files.filter(f => f.item).length;
