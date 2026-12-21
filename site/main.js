@@ -166,3 +166,17 @@ document.querySelectorAll('.card').forEach(card => {
     if (document.hidden) cancelAnimationFrame(raf); else if (!reduced) { cancelAnimationFrame(raf); frame(); }
   });
 })();
+
+/* Live status teaser: the catalog count (remote MCP search) and the latest Base mainnet block */
+(async () => {
+  const count = document.getElementById('live-count');
+  const block = document.getElementById('live-block');
+  if (!count || !block) return;
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify(body) }).then(r => r.json());
+  post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_x402', arguments: { query: 'weather', limit: 1 } } })
+    .then(j => { const n = j.result?.structuredContent?.count; if (n > 0) count.textContent = n.toLocaleString('en-US'); }).catch(() => {});
+  const tick = () => post('https://mainnet.base.org', { jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
+    .then(j => { if (/^0x[0-9a-f]+$/i.test(j.result)) block.textContent = '#' + parseInt(j.result, 16).toLocaleString('en-US'); }).catch(() => {});
+  tick();
+  setInterval(() => { if (!document.hidden) tick(); }, 4000);
+})();

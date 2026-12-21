@@ -3,6 +3,11 @@
 The landing page (`index.html`, `style.css`, `main.js`), the catalog page (`catalog.html` from `build.mjs`, `catalog.js`,
 `catalog-core.js`: searches the entry node's live `/x402-resale/catalog.json` from the same origin) and the documentation, which `build.mjs` renders from the
 repository's own Markdown (`README.md`, `docs/`, `ROADMAP.md`, and a few integration READMEs) so docs never fork.
+The network status page (`status.html` from `build.mjs`, `status.js`, `status-core.js`) checks the network from the
+visitor's browser every 15 s: the entry node's signed `/v1/listings` (the node sends `Access-Control-Allow-Origin: *`
+on public GETs), the catalog through the remote MCP server's `search_x402` (live count and refresh time), the site's
+`build.txt`, and Base mainnet over public JSON-RPC. Its market map and price bands come from `status-snapshot.json`,
+which `build.mjs` writes from the same daily catalog snapshot as the `/apis/` pages.
 `discovery.mjs` adds `robots.txt`, `sitemap.xml` and `llms.txt` so crawlers and agents find the catalog without JavaScript.
 
 ```sh

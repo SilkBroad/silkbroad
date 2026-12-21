@@ -8,6 +8,7 @@ import { Marked } from 'marked';
 import { apiSite } from './api-pages.mjs';
 import { INDEXNOW_KEY, SITE_ORIGIN, indexNowKeyPath, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles } from './discovery.mjs';
 import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
+import { summarizeCatalog } from './status-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
@@ -94,7 +95,7 @@ const header = (prefix, active) => `
         <a href="${prefix}index.html#features">Features</a>
         <a href="${prefix}catalog.html"${active === 'catalog' ? ' class="active"' : ''}>Catalog</a>
         <a href="${prefix}docs/index.html"${active === 'docs' ? ' class="active"' : ''}>Docs</a>
-        <a href="${prefix}index.html#status">Status</a>
+        <a href="${prefix}status.html"${active === 'status' ? ' class="active"' : ''}>Status</a>
       </nav>
       <a class="btn btn-ghost btn-sm" href="${REPO_URL}">GitHub</a>
     </div>
@@ -195,9 +196,123 @@ ${footer('')}
 `;
 }
 
+// The network status page (status.js fills it in from live checks and status-snapshot.json).
+const MILESTONES = [
+  ['done', 'Signed peer protocol', 'Independently keyed nodes exchange offers, bids, jobs, streamed chunks and receipts.'],
+  ['done', 'First on-chain payment', 'A job paid with an EIP-3009 authorization on Base Sepolia. <a href="https://sepolia.basescan.org/tx/0x480f2227e643c625261fca0d7b65cf6a0c052e6d24516a2212c0d65112c1d067">View the transaction</a>.'],
+  ['done', 'Agent on-ramp', 'OpenAI-compatible gateway and MCP server, tested against the official SDKs.'],
+  ['done', 'First Internet trade', 'A buyer and a seller on separate hosts traded one paid job over the public Internet.'],
+  ['done', 'Live on Base mainnet', 'The entry node resells every x402 API the public directories list, paid per call in USDC.'],
+  ['next', 'Next: more sellers', 'Independent sellers joining the network with their own supply. Follow the <a href="https://github.com/SilkBroad/silkbroad/milestones">milestones</a>.'],
+];
+
+function statusPage() {
+  const stat = (id, label, value = '...') => `<div class="stat"><b id="${id}">${value}</b><span>${label}</span></div>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network status · SilkBroad</title>
+  <meta name="description" content="Live status of the SilkBroad network: the entry node, the x402 API catalog, Base mainnet settlement, and a map of every API on sale.">
+  <meta name="theme-color" content="#050b1f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-overall="pending">
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+${header('', 'status')}
+  <main class="status">
+    <section class="wrap st-hero">
+      <div class="st-orb" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <p class="eyebrow">Network status</p>
+        <h1 id="st-title" aria-live="polite">Checking the network...</h1>
+        <p class="sub">Measured live from your browser, not from our servers. Last check <span id="st-checked">now</span>, next in <span id="st-next">15 s</span>.</p>
+      </div>
+    </section>
+
+    <section class="wrap"><div id="st-checks" class="st-checks"></div></section>
+
+    <section class="strip st-strip">
+      <div class="wrap strip-inner">
+        ${stat('n-count', 'APIs on sale, live')}
+        ${stat('n-cats', 'categories')}
+        ${stat('n-tiers', 'signed price tiers')}
+        ${stat('n-median', 'median call')}
+        ${stat('n-min', 'cheapest call')}
+      </div>
+    </section>
+
+    <section class="wrap st-section" id="st-map-card">
+      <div class="st-map-head">
+        <div>
+          <p class="eyebrow">Market map</p>
+          <h2>The whole x402 market, <span class="grad">one hop away.</span></h2>
+          <p class="sub">Every light is about a dozen paid APIs that the entry node resells, grouped by what they do. A pulse leaves the hub each time Base mainnet makes a block: that is the chain every call settles on. Hover a cluster, click to browse it.</p>
+        </div>
+      </div>
+      <div class="card st-map-wrap">
+        <canvas id="st-map" role="img" aria-label="Map of the API catalog by category; the same numbers are listed below the map"></canvas>
+        <div id="st-tip" class="st-tip" hidden></div>
+      </div>
+      <p class="fine">Catalog snapshot from <span id="st-snap-date">the last build</span>, read from <span id="st-sources">the public x402 directories</span>. The live count above comes straight from the catalog.</p>
+    </section>
+
+    <section class="wrap st-section st-grid" id="st-breakdown">
+      <div class="card st-panel">
+        <h3>APIs by category</h3>
+        <ol id="st-cats" class="st-bars st-bars-scroll"></ol>
+      </div>
+      <div class="st-col">
+        <div class="card st-panel">
+          <h3>What a call costs</h3>
+          <ol id="st-prices" class="st-bars"></ol>
+          <p class="fine">Paid per call in USDC on Base. No account, no API key, no subscription.</p>
+        </div>
+        <div class="card st-panel st-spot">
+          <h3>Fresh from the catalog: <span id="st-spot-word" class="st-word"></span></h3>
+          <ul id="st-spot"><li class="fine">Searching...</li></ul>
+          <p class="fine">Real search results from the live catalog. A new word every check.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap st-section">
+      <p class="eyebrow">Settlement layer</p>
+      <h2>Base mainnet, <span class="grad">block by block.</span></h2>
+      <div class="st-base">
+        <div class="card st-block">
+          <span class="st-label">Latest block</span>
+          <a id="b-number" class="st-block-num" href="${'https://basescan.org'}">...</a>
+          <span class="fine">made <span id="b-age">...</span> · one every <span id="b-time">2.0 s</span></span>
+        </div>
+        <div class="card st-kv"><span class="st-label">Transactions in it</span><b id="b-txs">...</b></div>
+        <div class="card st-kv"><span class="st-label">Base fee</span><b><span id="b-fee">...</span> <small>gwei</small></b></div>
+        <div class="card st-kv"><span class="st-label">Gas to settle one payment</span><b id="b-pay">...</b><span class="fine">about 70k gas, paid by the seller</span></div>
+        <div class="card st-kv st-full"><span class="st-label">Block space used</span><span class="st-bar-track"><span id="b-full" class="st-bar-fill"></span></span><span class="fine" id="b-full-label"></span></div>
+      </div>
+    </section>
+
+    <section class="wrap st-section">
+      <p class="eyebrow">Milestones</p>
+      <h2>Shipping in the open.</h2>
+      <div class="timeline">
+${MILESTONES.map(([state, title, text]) => `        <div class="tl ${state}"><span class="tl-dot"></span><div><h3>${esc(title)}</h3><p>${text}</p></div></div>`).join('\n')}
+      </div>
+    </section>
+  </main>
+${footer('')}
+  <script type="module" src="status.js"></script>
+</body>
+</html>
+`;
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'docs'), { recursive: true });
-for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
+for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'status.js', 'status-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
 writeFileSync(join(out, '.nojekyll'), '');
 PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPage(p, i)));
 
@@ -208,6 +323,7 @@ if (existsSync(snapshot)) {
   const catalog = JSON.parse(readFileSync(snapshot, 'utf8'));
   const chrome = { header: header('../', 'catalog'), footer: footer('../'), origin: SITE_ORIGIN };
   const { files, cats, entries } = apiSite(catalog, chrome);
+  writeFileSync(join(out, 'status-snapshot.json'), JSON.stringify(summarizeCatalog({ ...catalog, entries })));
   mkdirSync(join(out, 'apis'), { recursive: true });
   mkdirSync(join(out, 'api'), { recursive: true });
   // Item pages are tens of thousands of files: they are stored gzipped only (about a third of the disk), and nginx
@@ -226,9 +342,10 @@ if (existsSync(snapshot)) {
   for (const e of other.filter((_, i) => i % Math.max(1, Math.floor(other.length / 150)) === 0).slice(0, 150)) console.log('  other: ' + e.description.slice(0, 140));
 }
 writeFileSync(join(out, 'catalog.html'), catalogPage(apiPaths.length > 0));
+writeFileSync(join(out, 'status.html'), statusPage());
 writeFileSync(join(out, 'robots.txt'), robotsTxt());
 mkdirSync(join(out, 'sitemaps'), { recursive: true });
-for (const [f, xml] of Object.entries(sitemapFiles(['', 'catalog.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
+for (const [f, xml] of Object.entries(sitemapFiles(['', 'catalog.html', 'status.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
 writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
 writeFileSync(join(out, indexNowKeyPath()), INDEXNOW_KEY);
 mkdirSync(join(out, '.well-known'), { recursive: true });
