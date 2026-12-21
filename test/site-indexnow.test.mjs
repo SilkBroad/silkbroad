@@ -20,12 +20,13 @@ test('payload names host, key and key location', () => {
   assert.throws(() => indexNowPayload([]), /no URLs/);
 });
 
-function fakeFetch({ keyLiveAfter = 0, status = 202 } = {}) {
+function fakeFetch({ keyLiveAfter = 0, status = 202, buildLiveAfter = 0 } = {}) {
   const calls = [];
-  let keyChecks = 0;
+  let keyChecks = 0, buildChecks = 0;
   const f = async (url, init = {}) => {
     calls.push({ url, init });
     if (url.endsWith(`/${INDEXNOW_KEY}.txt`)) return new Response(keyChecks++ >= keyLiveAfter ? INDEXNOW_KEY + '\n' : 'not found', { status: keyChecks > keyLiveAfter ? 200 : 404 });
+    if (url.endsWith('/build.txt')) return new Response(buildChecks++ >= buildLiveAfter ? 'new\n' : 'old\n');
     if (url.endsWith('/sitemap.xml')) return new Response(sitemapXml(['', 'catalog.html']));
     if (url === INDEXNOW_ENDPOINT) return new Response('', { status });
     return new Response('', { status: 404 });
@@ -47,4 +48,13 @@ test('submit waits for the live key, then posts the sitemap URLs', async () => {
 test('submit fails when the key never goes live or IndexNow refuses', async () => {
   await assert.rejects(submit({ fetch: fakeFetch({ keyLiveAfter: 99 }).f, waitMinutes: 0, sleep: async () => {}, log: () => {} }), /does not serve/);
   await assert.rejects(submit({ fetch: fakeFetch({ status: 403 }).f, log: () => {} }), /HTTP 403/);
+});
+
+test('submit waits until the live site serves the new build', async () => {
+  const { f } = fakeFetch({ buildLiveAfter: 3 });
+  let slept = 0;
+  const out = await submit({ fetch: f, build: 'new', waitMinutes: 10, sleep: async () => { slept++; }, log: () => {} });
+  assert.equal(out.status, 202);
+  assert.equal(slept, 3);
+  await assert.rejects(submit({ fetch: fakeFetch({ buildLiveAfter: 99 }).f, build: 'new', waitMinutes: 0, sleep: async () => {}, log: () => {} }), /does not name build new/);
 });
