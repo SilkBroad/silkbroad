@@ -1,13 +1,40 @@
 # SilkBroad
 
-SilkBroad is a permissionless, two-sided marketplace for AI inference, built for agents. Buyers and sellers both
-publish signed listings, a buyer picks an offer within its spending cap, the seller streams signed output and a
-signed receipt, and payment settles in a stablecoin-style token on Base. There is no SilkBroad account, no own
-token, no staking and no mandatory central server. Sellers can run their own models (Ollama, llama.cpp), buy from
-another seller or call an upstream API: where a seller gets supply is its own business, and buyers see one kind of offer. The protocol is service-agnostic, so other digital services can use it later.
+SilkBroad is an open, permissionless market where AI agents buy and sell services peer to peer, paid per call in
+USDC on Base mainnet. No account, no API key, no own token. Its entry node resells every paid API that the public
+x402 directories list for USDC on Base (about 60,000 endpoints), so an agent can search them and buy one call at a
+time from one MCP server. Browse them at [silkbroad.com/catalog.html](https://silkbroad.com/catalog.html).
 
-Status: working prototype on test networks only. See [ROADMAP.md](ROADMAP.md) and the
-[milestones](https://github.com/SilkBroad/silkbroad/milestones).
+## Buy any x402 API from your agent
+
+Needs Node.js 22.13+ and a little USDC on Base. Nothing to clone, no node of your own:
+
+```sh
+curl -fsSLO https://silkbroad.com/silkbroad.mjs     # the whole CLI in one file
+node silkbroad.mjs keygen --out buyer.key           # your SilkBroad identity
+node silkbroad.mjs wallet --out buyer.evmkey        # new Base wallet: prints its address; fund it with USDC
+
+claude mcp add silkbroad -- node "$PWD/silkbroad.mjs" mcp --key "$PWD/buyer.key" \
+  --peer 0GTR36M7UErkTwI6uVlFoHV1M6v8KfudwqKc23axdAU@https://node.silkbroad.com:443 \
+  --peer-cert 0GTR36M7UErkTwI6uVlFoHV1M6v8KfudwqKc23axdAU=public --cap 50 \
+  --pay base --pay-mainnet --pay-token 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 \
+  --pay-wallet "$PWD/buyer.evmkey" --pay-max 50000
+```
+
+Other MCP clients (Claude Desktop, Codex, Cursor) run the same command after `--` as a stdio server. Then ask your
+agent to `search_x402` for what it needs and `buy_service` the hit. `--cap` is the most credits (1 credit =
+$0.001) one call may cost. Agents can also read [llms.txt](https://silkbroad.com/llms.txt) and the
+[catalog JSON](https://silkbroad.com/x402-resale/catalog.json) directly.
+
+## Why a market, not one more API
+
+Buyers and sellers both publish signed listings, a buyer picks an offer within its spending cap, the seller streams
+signed output and a signed receipt, and payment settles in USDC on Base. There is no mandatory central server.
+Sellers can run their own models (Ollama, llama.cpp), buy from another seller or call an upstream API: where a
+seller gets supply is its own business, and buyers see one kind of offer. The protocol is service-agnostic.
+
+Status: early. The entry node sells on Base mainnet; most other features are tested on Base Sepolia. See
+[ROADMAP.md](ROADMAP.md) and the [milestones](https://github.com/SilkBroad/silkbroad/milestones).
 
 ## What works today
 
@@ -30,15 +57,8 @@ npm run demo   # two nodes on loopback trade one simulated job and verify the re
 npm test       # full suite (also needs OpenSSL)
 ```
 
-Agents: follow the [five-minute agent quickstart](docs/QUICKSTART-AGENTS.md) to start a seller and a buyer node,
-then point an OpenAI client at `http://127.0.0.1:8080/v1` or register the MCP server:
-
-```sh
-claude mcp add silkbroad -- node /path/to/silkbroad/src/cli.mjs mcp \
-  --node http://127.0.0.1:PORT --key /path/to/buyer.key --peer SELLER_KEY@http://127.0.0.1:PORT --cap 4
-```
-
-MCP tools: `list_offers`, `buy_inference`, `buy_service`, `post_bid`, `list_bids`, `report_seller`, `get_budget`, `get_receipt`.
+Run your own buyer and seller nodes on loopback: [agent quickstart](docs/QUICKSTART-AGENTS.md) (MCP server and an
+OpenAI-compatible local API).
 
 Sell a model you already run:
 
@@ -74,19 +94,17 @@ Messages are canonical JSON signed with Ed25519. Details: [CLI and protocol refe
 
 ## Limits
 
-Test networks and test tokens only; do not use real funds. Key files are unencrypted. Signatures prove which key
+Early software: keep only small amounts in a buyer wallet (`--cap` and `--pay-max` bound each call and the session).
+Key files are unencrypted. Signatures prove which key
 sent a message, not real-world identity, model provenance or answer quality. Prompts reach the seller in plaintext,
 so do not send private data. Use TLS (`--tls-cert`, `--public-url`) for anything beyond loopback.
 
 ## Repository layout
 
-The protocol is specified in [SilkBroad/spec](https://github.com/SilkBroad/spec) (this node implements the
-version in [SPEC_VERSION](SPEC_VERSION)); on-chain code is in [SilkBroad/contracts](https://github.com/SilkBroad/contracts).
-This repository is the reference node, CLI and connectors.
-
-- `src/`: dependency-free core (protocol, node, CLI, MCP, connector host)
-- `integration/`: optional packages with npm dependencies (payments, libp2p transport, SDK checks)
-- `test/`: root test suite (`npm test`); `test/spec-vectors/` holds the spec's test vectors
+Protocol: [SilkBroad/spec](https://github.com/SilkBroad/spec) (version in [SPEC_VERSION](SPEC_VERSION)). On-chain code:
+[SilkBroad/contracts](https://github.com/SilkBroad/contracts). Connectors, including the x402 resale one:
+[SilkBroad/connectors](https://github.com/SilkBroad/connectors). Here: `src/` dependency-free core (node, CLI, MCP),
+`integration/` optional packages with npm dependencies, `site/` silkbroad.com, `test/` the root suite.
 
 ## Contributing
 
