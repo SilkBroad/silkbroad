@@ -71,12 +71,13 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker buildx build -f site/Dockerfile --platform linux/amd64,linux/arm64 --push \
+            --build-arg SITE_BUILD=${{ github.sha }} \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --label org.opencontainers.image.licenses=Apache-2.0 \
             -t "$IMAGE:main" -t "$IMAGE:main-${GITHUB_SHA::12}-$(date -u +%s)" .
 
   # Tell search engines (IndexNow: Bing, Yandex, Naver, Seznam) about the site once the new image is live.
-  # Flux rolls a new site image out within ~10 minutes; the script waits for the key file before submitting.
+  # Flux rolls a new site image out within ~10 minutes; the script waits until /build.txt names this commit.
   indexnow:
     needs: image
     if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
@@ -88,7 +89,7 @@ jobs:
         with:
           node-version: 22
       - name: Submit sitemap to IndexNow
-        run: node site/indexnow.mjs --wait-minutes 30
+        run: node site/indexnow.mjs --wait-minutes 30 --build ${{ github.sha }}
 
   deploy:
     needs: build

@@ -24,19 +24,26 @@ export function indexNowPayload(urls, { origin = SITE_ORIGIN, key = INDEXNOW_KEY
   return { host: new URL(origin).host, key, keyLocation: `${origin}/${indexNowKeyPath(key)}`, urlList: urls };
 }
 
-async function liveKey(origin, key, fetchImpl) {
+async function liveText(url, expected, fetchImpl) {
   try {
-    const res = await fetchImpl(`${origin}/${indexNowKeyPath(key)}`, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-    return res.ok && (await res.text()).trim() === key;
+    const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+    return res.ok && (await res.text()).trim() === expected;
   } catch { return false; }
 }
 
-export async function submit({ origin = SITE_ORIGIN, key = INDEXNOW_KEY, waitMinutes = 0, dryRun = false,
+// build: when set, also wait until the live site's /build.txt names this build (the commit the image was built from),
+// so the sitemap submitted is the new one and not the one still being served.
+export async function submit({ origin = SITE_ORIGIN, key = INDEXNOW_KEY, build, waitMinutes = 0, dryRun = false,
   fetch: fetchImpl = globalThis.fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), log = console.log } = {}) {
   const deadline = Date.now() + waitMinutes * 60_000;
-  while (!(await liveKey(origin, key, fetchImpl))) {
+  while (!(await liveText(`${origin}/${indexNowKeyPath(key)}`, key, fetchImpl))) {
     if (Date.now() >= deadline) throw new Error(`${origin}/${indexNowKeyPath(key)} does not serve the IndexNow key`);
     log('waiting for the site to serve the IndexNow key');
+    await sleep(30_000);
+  }
+  while (build && !(await liveText(`${origin}/build.txt`, build, fetchImpl))) {
+    if (Date.now() >= deadline) throw new Error(`${origin}/build.txt does not name build ${build}`);
+    log(`waiting for build ${build} to go live`);
     await sleep(30_000);
   }
   const sitemap = await fetchImpl(`${origin}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) });
@@ -55,9 +62,9 @@ export async function submit({ origin = SITE_ORIGIN, key = INDEXNOW_KEY, waitMin
 
 const main = process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 if (main) {
-  const { values: o } = parseArgs({ options: { origin: { type: 'string' }, 'wait-minutes': { type: 'string' }, 'dry-run': { type: 'boolean' } } });
+  const { values: o } = parseArgs({ options: { origin: { type: 'string' }, build: { type: 'string' }, 'wait-minutes': { type: 'string' }, 'dry-run': { type: 'boolean' } } });
   try {
-    await submit({ origin: o.origin?.replace(/\/$/, '') ?? SITE_ORIGIN, waitMinutes: Number(o['wait-minutes'] ?? 0), dryRun: !!o['dry-run'] });
+    await submit({ origin: o.origin?.replace(/\/$/, '') ?? SITE_ORIGIN, build: o.build, waitMinutes: Number(o['wait-minutes'] ?? 0), dryRun: !!o['dry-run'] });
   } catch (error) {
     console.error(error.message);
     process.exit(1);

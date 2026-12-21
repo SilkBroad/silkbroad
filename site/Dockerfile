@@ -6,8 +6,10 @@
 FROM --platform=$BUILDPLATFORM node:22-slim AS build
 WORKDIR /repo
 COPY . .
+# The commit this image is built from, served at /build.txt (indexnow.mjs waits for it before submitting).
+ARG SITE_BUILD=dev
 RUN cd integration/testnet-payment && npm ci --ignore-scripts \
- && cd ../../site && npm ci --ignore-scripts && npm run build && npm run bundle
+ && cd ../../site && npm ci --ignore-scripts && npm run build && npm run bundle && echo "$SITE_BUILD" > _site/build.txt
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY site/nginx.conf /etc/nginx/conf.d/default.conf
