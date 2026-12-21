@@ -49,3 +49,15 @@ export const SETUP = [
   'node silkbroad.mjs wallet --out buyer.evmkey        # new Base wallet: prints its address',
   '# send a little USDC on Base to that address, then copy a buy command below',
 ].join('\n');
+
+// For agents: the same CLI as an MCP server (stdio). Tools: search_x402 (this catalog), list_offers, buy_service
+// (input = an entry's buy_service_input), get_budget, get_receipt. --cap caps credits per call; --pay-max the atoms.
+export function mcpCommand({ cap = 50, atomsPerCredit = 1000, entryNode = ENTRY } = {}) {
+  const origin = withPort(entryNode.origin);
+  return [
+    `claude mcp add silkbroad -- node "$PWD/silkbroad.mjs" mcp --key "$PWD/buyer.key" \\`,
+    `  --peer ${entryNode.id}@${origin} --peer-cert ${entryNode.id}=public --cap ${cap} \\`,
+    `  --pay base --pay-mainnet --pay-token ${BASE_USDC} \\`,
+    `  --pay-wallet "$PWD/buyer.evmkey" --pay-max ${cap * atomsPerCredit}`,
+  ].join('\n');
+}

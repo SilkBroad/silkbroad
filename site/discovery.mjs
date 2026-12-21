@@ -1,6 +1,6 @@
 // Files that let search engines and AI agents find the site and use the catalog without running the page's JavaScript:
 // robots.txt, sitemap.xml and llms.txt (https://llmstxt.org). build.mjs writes them; test/site-discovery.test.mjs checks them.
-import { BASE_USDC, CATALOG_PATH, ENTRY, SETUP, buyCommand } from './catalog-core.js';
+import { BASE_USDC, CATALOG_PATH, ENTRY, SETUP, buyCommand, mcpCommand } from './catalog-core.js';
 
 export const SITE_ORIGIN = 'https://silkbroad.com';
 
@@ -43,6 +43,16 @@ Then, for a catalog entry:
 \`\`\`sh
 ${buyCommand(example)}
 \`\`\`
+
+## Use it from an MCP client (Claude Code, Claude Desktop, Codex, Cursor)
+
+After the setup above, run this in the same folder (other clients: the same command after \`--\`, as a stdio server):
+
+\`\`\`sh
+${mcpCommand()}
+\`\`\`
+
+Tools: \`search_x402\` (search this catalog: each hit gives \`service\`, price and the exact \`buy_service_input\`), \`buy_service\` (one paid call; never retried), \`list_offers\`, \`get_budget\`, \`get_receipt\`. \`--cap\` is the most credits one call may cost.
 
 ## Docs
 

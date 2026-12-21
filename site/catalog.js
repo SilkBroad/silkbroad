@@ -1,5 +1,5 @@
 // Catalog page: loads the live resale catalog from this origin and searches it in the browser.
-import { CATALOG_PATH, SETUP, buyCommand, search, usd } from './catalog-core.js';
+import { CATALOG_PATH, SETUP, buyCommand, mcpCommand, search, usd } from './catalog-core.js';
 
 const $ = id => document.getElementById(id);
 const PAGE = 50;
@@ -47,6 +47,7 @@ function update() {
 }
 
 $('cat-setup').textContent = SETUP;
+$('cat-mcp').textContent = mcpCommand();
 $('cat-q').value = new URLSearchParams(location.search).get('q') ?? '';
 try {
   const res = await fetch(CATALOG_PATH, { headers: { accept: 'application/json' } });
