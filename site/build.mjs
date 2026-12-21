@@ -5,6 +5,7 @@ import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { llmsTxt, robotsTxt, sitemapXml } from './discovery.mjs';
+import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..');
@@ -168,6 +169,8 @@ ${header('', 'catalog')}
     <h1>Catalog</h1>
     <p class="sub">Every paid API the public x402 directories list for USDC on Base, sold on the SilkBroad network by the entry node.
       Pay per call, no account, no API key: the seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
+    <p class="fine">AI agents can search this catalog with nothing installed: add the remote MCP server <code>${REMOTE_MCP_URL}</code>
+      (Claude Code: <code>${REMOTE_MCP_ADD}</code>). To buy, use the setup below.</p>
     <details class="card cat-setup"><summary>One-time setup (Node.js 22+)</summary><pre id="cat-setup"></pre></details>
     <details class="card cat-setup"><summary>For AI agents: use it as an MCP server (search_x402, buy_service)</summary><pre id="cat-mcp"></pre></details>
     <div class="cat-bar">
@@ -197,4 +200,5 @@ PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPa
 writeFileSync(join(out, 'robots.txt'), robotsTxt());
 writeFileSync(join(out, 'sitemap.xml'), sitemapXml(['', 'catalog.html', ...PAGES.map(p => `docs/${p.slug}.html`)]));
 writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
+writeFileSync(join(out, 'server.json'), JSON.stringify(serverJson(), null, 2) + '\n');
 console.log(`Built ${PAGES.length} docs pages and the landing page into ${relative(process.cwd(), out) || '.'}`);

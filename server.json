@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.silkbroad/x402-catalog",
+  "title": "SilkBroad x402 catalog",
+  "description": "Search ~60,000 pay-per-call x402 APIs (USDC on Base) resold on the SilkBroad network.",
+  "version": "1.0.0",
+  "websiteUrl": "https://silkbroad.com/catalog.html",
+  "repository": {
+    "url": "https://github.com/SilkBroad/connectors",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://silkbroad.com/mcp"
+    }
+  ]
+}

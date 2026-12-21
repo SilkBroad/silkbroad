@@ -196,13 +196,15 @@ git clone https://github.com/SilkBroad/silkbroad
 cd silkbroad
 npm run demo   <span class="c"># two nodes, one job, verified receipt</span>
 npm test       <span class="c"># full suite</span></code></pre>
-<pre data-panel="buy" hidden><code><span class="c"># give your agent a wallet-capped buyer</span>
-claude mcp add silkbroad -- node src/cli.mjs mcp \
-  --node http://127.0.0.1:PORT --key buyer.key \
-  --peer SELLER_KEY@http://127.0.0.1:PORT --cap 4
+<pre data-panel="buy" hidden><code><span class="c"># let your agent search ~60,000 paid x402 APIs, nothing installed</span>
+claude mcp add --transport http silkbroad-search \
+  https://silkbroad.com/mcp
 
-<span class="c"># or any OpenAI client</span>
-node src/cli.mjs gateway  <span class="c"># → http://127.0.0.1:8080/v1</span></code></pre>
+<span class="c"># to buy: the one-file CLI as a wallet-capped MCP server</span>
+<span class="c"># (full command on silkbroad.com/catalog.html)</span>
+curl -fsSLO https://silkbroad.com/silkbroad.mjs
+node silkbroad.mjs keygen --out buyer.key
+node silkbroad.mjs wallet --out buyer.evmkey</code></pre>
 <pre data-panel="sell" hidden><code><span class="c"># sell a model you already run</span>
 node src/cli.mjs keygen --out seller.key
 node src/cli.mjs serve --key seller.key \

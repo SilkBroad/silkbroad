@@ -1,6 +1,6 @@
 // Files that let search engines and AI agents find the site and use the catalog without running the page's JavaScript:
 // robots.txt, sitemap.xml and llms.txt (https://llmstxt.org). build.mjs writes them; test/site-discovery.test.mjs checks them.
-import { BASE_USDC, CATALOG_PATH, ENTRY, SETUP, buyCommand, mcpCommand } from './catalog-core.js';
+import { BASE_USDC, CATALOG_PATH, ENTRY, REMOTE_MCP_ADD, REMOTE_MCP_URL, SETUP, buyCommand, mcpCommand } from './catalog-core.js';
 
 export const SITE_ORIGIN = 'https://silkbroad.com';
 
@@ -26,6 +26,7 @@ export function llmsTxt(docs, origin = SITE_ORIGIN) {
 
 - [Catalog JSON](${origin}${CATALOG_PATH}): every resold endpoint, refreshed every few hours. Shape: \`{ count, updatedAt, atomsPerCredit, entries: [{ id, service, price, method, description, example? }] }\`. \`price\` is in credits; 1 credit = ${'$'}0.001 USDC (atomsPerCredit 1000).
 - [Catalog page](${origin}/catalog.html): the same list, searchable by text and price, with a buy command per entry.
+- [Remote MCP server](${REMOTE_MCP_URL}): search the catalog with nothing installed (streamable HTTP, read-only tool \`search_x402\`). Claude Code: \`${REMOTE_MCP_ADD}\`. Other clients: add ${REMOTE_MCP_URL} as an HTTP MCP server. Registry entry: [server.json](${origin}/server.json).
 - Entry node: ${ENTRY.origin}, peer id \`${ENTRY.id}\`. Payment token: Base mainnet USDC \`${BASE_USDC}\`.
 
 ## How to buy one call
@@ -44,9 +45,9 @@ Then, for a catalog entry:
 ${buyCommand(example)}
 \`\`\`
 
-## Use it from an MCP client (Claude Code, Claude Desktop, Codex, Cursor)
+## Buy from an MCP client (Claude Code, Claude Desktop, Codex, Cursor)
 
-After the setup above, run this in the same folder (other clients: the same command after \`--\`, as a stdio server):
+The remote server above only searches. To buy, run the local one-file CLI as a stdio MCP server: after the setup above, run this in the same folder (other clients: the same command after \`--\`, as a stdio server):
 
 \`\`\`sh
 ${mcpCommand()}

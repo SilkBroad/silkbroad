@@ -7,6 +7,9 @@ time from one MCP server. Browse them at [silkbroad.com/catalog.html](https://si
 
 ## Buy any x402 API from your agent
 
+To let an agent search the catalog with nothing installed, add the remote MCP server `https://silkbroad.com/mcp`
+(Claude Code: `claude mcp add --transport http silkbroad-search https://silkbroad.com/mcp`). To buy:
+
 Needs Node.js 22.13+ and a little USDC on Base. Nothing to clone, no node of your own:
 
 ```sh
