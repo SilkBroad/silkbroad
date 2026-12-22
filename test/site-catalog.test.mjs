@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { peerOrigin } from '../src/protocol.mjs';
-import { ENTRY, BASE_USDC, buyCommand, search, usd } from '../site/catalog-core.js';
+import { ENTRY, BASE_USDC, buyCommand, plainCall, search, usd, x402Snippet } from '../site/catalog-core.js';
 import { ENTRY_NODES } from '../src/entry-nodes.mjs';
 
 const entries = [
@@ -37,4 +37,26 @@ test('the buy command pins the listed entry node and caps payment at the offer p
   assert.ok(cmd.includes(BASE_USDC));
   // The input survives shell quoting, including a single quote.
   assert.ok(cmd.includes(`--input '{"resource":"a1","input":{"city":"O'\\''Hare"}}'`));
+});
+
+test('the plain x402 call sends the example as a query for GET and as a JSON body otherwise', () => {
+  const base = 'https://silkbroad.com/x402-resale/call/';
+  assert.deepEqual(plainCall(entries[0]), { method: 'GET', url: base + "a1?city=O%27Hare" });
+  assert.deepEqual(plainCall(entries[1]), { method: 'POST', url: base + 'b2', body: {} });
+  assert.deepEqual(plainCall({ ...entries[0], example: { ids: [1] } }), { method: 'POST', url: base + 'a1', body: { ids: [1] } });
+});
+
+test('the x402 client snippet is valid JavaScript, whatever the listing says', async () => {
+  const hostile = { ...entries[1], example: { text: '"); process.exit(1); //\n`${1}`' } };
+  for (const e of [...entries, hostile]) {
+    const code = x402Snippet(e);
+    const calls = [];
+    const body = code.split('\n').filter(l => !l.startsWith('import ')).join('\n');
+    const AsyncFunction = (async () => {}).constructor;
+    await new AsyncFunction('privateKeyToAccount', 'ExactEvmScheme', 'wrapFetchWithPaymentFromConfig', 'console', body)(
+      () => ({}), class {}, () => async (url, init) => { calls.push([url, init]); return { text: async () => '' }; }, { log() {} });
+    const { url, body: input } = plainCall(e);
+    assert.equal(calls[0][0], url);
+    if (input) assert.deepEqual(JSON.parse(calls[0][1].body), input);
+  }
 });
