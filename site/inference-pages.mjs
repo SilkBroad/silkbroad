@@ -111,7 +111,7 @@ ${directSellers}
       <ul class="checks">
         <li><b>One fixed price per call.</b> It covers a request about the size of the endpoint's example. If the original seller asks more for a longer one, the call is refused before you pay.</li>
         <li><b>Failed calls.</b> ${esc(PLAIN_REFUND)}</li>
-        <li><b>Whole answers only.</b> Streaming is not supported on these addresses yet, so leave <code>stream</code> out.</li>
+        <li><b>Streaming.</b> Send <code>"stream": true</code> to a chat endpoint to read the answer as server-sent events. It arrives piece by piece when the original endpoint streams, and in one piece when it does not.</li>
         <li><b>Your prompt is readable</b> by us and by the seller that answers. Send nothing secret.</li>
       </ul>
     </section>`;
