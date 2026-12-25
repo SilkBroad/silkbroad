@@ -4,7 +4,7 @@
 //   /apis/index.html            every category with its count
 //   /apis/<category>[-N].html   one category, PER_PAGE entries a page, each linking to its own page
 //   /api/<id>.html              one page per catalog entry: what it does, price, example input, buy command
-import { CATEGORIES, ITEM_ID, buyCommand, categorize, itemName, itemPath, usd } from './catalog-core.js';
+import { CATEGORIES, ITEM_ID, PLAIN_REFUND, buyCommand, categorize, itemName, itemPath, plainCall, usd, x402Snippet } from './catalog-core.js';
 
 export const PER_PAGE = 100;
 const RELATED = 8;
@@ -191,6 +191,7 @@ export function itemPageHtml(entry, cat, catalog, { header, footer, origin, only
     : `A pay-per-call x402 ${cat.title.toLowerCase()} API: ${price} a call in USDC on Base, no account or API key.`;
   const input = { resource: entry.id, input: entry.example ?? {} };
   const rel = related(entry, cat, only);
+  const call = plainCall(entry);
   const body = `    <p class="fine"><a href="../apis/index.html">APIs</a> › <a href="../${categoryPath(cat.slug)}">${esc(cat.title)}</a></p>
     <h1>${esc(name)}</h1>
     <p class="sub">${entry.description ? esc(entry.description) : 'This endpoint has no description in the x402 directories.'}</p>
@@ -205,8 +206,13 @@ export function itemPageHtml(entry, cat, catalog, { header, footer, origin, only
     </div>
     <h2>Call it</h2>
     <p>No account and no API key: the SilkBroad entry node resells this x402 endpoint and you pay each call in USDC on Base.
-      The seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
-    <p>Input for this endpoint${entry.example ? ' (the example from its listing)' : ''}:</p>
+      The seller pays the upstream only after your payment settles.</p>
+    <details class="card cat-setup" open><summary>With any x402 client, nothing of ours to install</summary>
+      <p><code>${esc(`${call.method} ${call.url}`)}</code></p>
+      <pre>${esc(x402Snippet(entry))}</pre>
+      <p class="fine">${esc(PLAIN_REFUND)}</p></details>
+    <h3>On the SilkBroad network</h3>
+    <p>A signed offer from the entry node, with a signed receipt; a failed call is refunded. Input for this endpoint${entry.example ? ' (the example from its listing)' : ''}:</p>
     <pre>${esc(JSON.stringify(input, null, 2))}</pre>
     <details class="card cat-setup" open><summary>Buy one call from the command line</summary><pre>${esc(buyCommand(entry, { atomsPerCredit: apc }))}</pre>
       <p class="fine">First do the <a href="../catalog.html">one-time setup</a> (one file, Node.js 22+, a Base wallet with a little USDC).</p></details>

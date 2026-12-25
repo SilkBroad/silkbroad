@@ -80,6 +80,7 @@ test('an item page has its name, price, input, buy command, structured data and 
   const weather = categoryPages(entries).find(c => c.slug === 'weather');
   const e = entries.find(x => x.id === id(2));
   const html = itemPageHtml(e, weather, catalog, chrome);
+  assert.ok(html.includes(`https://silkbroad.com/x402-resale/call/${e.id}`), 'the plain x402 URL is on the page');
   assert.ok(html.includes(`<link rel="canonical" href="https://silkbroad.com/api/${id(2)}.html">`));
   assert.ok(html.includes('<title>7-day &lt;b&gt;forecast&lt;/b&gt; &amp; weather alerts &lt;/script&gt; · $0.002/call x402 API · SilkBroad</title>'));
   assert.match(html, /--service x402\/call-2-v1 --cap 2 /);

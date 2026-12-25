@@ -1,6 +1,6 @@
 // Files that let search engines and AI agents find the site and use the catalog without running the page's JavaScript:
 // robots.txt, sitemap.xml and llms.txt (https://llmstxt.org). build.mjs writes them; test/site-discovery.test.mjs checks them.
-import { BASE_USDC, CATALOG_PATH, ENTRY, REMOTE_MCP_ADD, REMOTE_MCP_URL, SETUP, buyCommand, mcpCommand } from './catalog-core.js';
+import { BASE_USDC, CATALOG_PATH, ENTRY, REMOTE_MCP_ADD, REMOTE_MCP_URL, PLAIN_REFUND, SETUP, X402_CALL_URL, buyCommand, mcpCommand } from './catalog-core.js';
 
 export const SITE_ORIGIN = 'https://silkbroad.com';
 
@@ -56,9 +56,19 @@ export function llmsTxt(docs, origin = SITE_ORIGIN) {
 - [Independent sellers](${origin}/market.html): offers people list themselves, as signed JSON at ${ENTRY.origin}/v1/market. To sell your own API: [selling guide](${origin}/docs/sell.html).
 - Entry node: ${ENTRY.origin}, peer id \`${ENTRY.id}\`. Payment token: Base mainnet USDC \`${BASE_USDC}\`.
 
-## How to buy one call
+## Buy with any x402 client
 
-Each entry is sold as SilkBroad service \`entry.service\` (one service per price tier, \`x402/call-N-v1\` costs N credits) with input \`{ "resource": entry.id, "input": <the upstream request body or query> }\`. The seller pays the upstream only after your payment settles; a failed call is refunded.
+If you already have a wallet with USDC on Base and an x402 client, nothing else is needed. Every entry is a plain x402 endpoint (v1 and v2, scheme \`exact\`, network eip155:8453):
+
+\`\`\`
+${X402_CALL_URL}/<entry.id>
+\`\`\`
+
+Send the input as query parameters (GET) or as a JSON body (POST); \`entry.example\` shows the fields. Without payment it answers 402 with the price; paid, it returns the API's answer as is. ${PLAIN_REFUND}
+
+## Buy on the SilkBroad network
+
+Each entry is also sold as SilkBroad service \`entry.service\` (one service per price tier, \`x402/call-N-v1\` costs N credits) with input \`{ "resource": entry.id, "input": <the upstream request body or query> }\`. The seller pays the upstream only after your payment settles; a failed call is refunded.
 
 One-time setup (Node.js 22+):
 
