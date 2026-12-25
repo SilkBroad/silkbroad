@@ -64,7 +64,7 @@ was usable for the first run. `MockUSDC` is a valueless token named
 "SilkBroad Test Dollar" with the same EIP-3009 transfer the script uses. Its
 source lives in [SilkBroad/contracts](https://github.com/SilkBroad/contracts)
 (`src/MockUSDC.sol`). `MockUSDC.bin` here is a vendored copy of that repo's
-`build/MockUSDC.bin` (contracts commit `0172ee5`, solc 0.8.28, optimizer on),
+`build/MockUSDC.bin` (with `approve` and `transferFrom`, solc 0.8.28, optimizer on),
 whose CI checks it matches the source. Deploy it once with a wallet that
 has test ETH, minting to the buyer, then pass its address as `--token`:
 
@@ -165,3 +165,16 @@ once, deliberately, where the key lives.
 node pay-once.mjs --key /secret/key --url https://HOST/x402/embeddings/bge-small-v1 \
   --body '{"text":"hello"}' --swap-eth 0.00002
 ```
+
+## Channel split
+
+`split.mjs` computes and pays out the payment split of a sales channel (`--channel`, `silkbroad channel-split`); see
+[docs/CHANNEL-FEES.md](../../docs/CHANNEL-FEES.md). Live on Base Sepolia on 2026-12-25 with test token
+`0xb609e99255dfebefcc68ef19c065c027d5cc9183`, at 300 basis points:
+
+| Sale | Paid into the split | Payout | Seller | Channel |
+| --- | --- | --- | --- | --- |
+| 3 calls of `silkbroad x402` by the stock `@x402/fetch` client | 30,000 atoms | `0xc4c23cdb2a8c475f1966d198547625db5a6ec4023a551f325c4312a7d5cf9741` | 29,098 | 898 |
+| 3 jobs of `silkbroad serve` on one prepaid authorization | 9,000 atoms | `0xf489c39b8a208d648aa649f292a152a63ca43bf29bc7e56429ffb101645fd034` | 8,730 | 270 |
+
+The contracts keep a few atoms back to save gas (one in the split, one per recipient).

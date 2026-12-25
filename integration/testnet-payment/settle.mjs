@@ -28,7 +28,8 @@ async function pool(items, limit, fn) {
 
 // domain { name, version } (mainnet): checked against the token's own name() and version() before the first
 // submission, so a wrong EIP-712 domain fails loudly instead of every authorization reverting.
-export function settler({ journal, account, chainId, token, pub, others = [], wallet, log = () => {}, concurrency = 32, domain }) {
+// payee: a second payTo whose rows this settler submits besides the submitting wallet's own (a channel split).
+export function settler({ journal, account, chainId, token, pub, others = [], wallet, log = () => {}, concurrency = 32, domain, payee = account.address }) {
   const address = getAddress(token);
   const clients = [pub, ...others];
   const read = (functionName, args, extra = {}) => pub.readContract({ address, abi: TOKEN_ABI, functionName, args, ...extra });
@@ -140,7 +141,7 @@ export function settler({ journal, account, chainId, token, pub, others = [], wa
     await check();
     // signed = not delivered (yet, or ever): never charge for it.
     const mine = journal.pending().filter(row => row.state !== 'signed' &&
-      row.payee === account.address && row.token === address && row.chain_id === chainId);
+      (row.payee === payee || row.payee === account.address) && row.token === address && row.chain_id === chainId);
     const submitted = mine.filter(row => row.state === 'submitted');
     if (submitted.length) {
       // One finalized-head read per RPC per tick; a row counts only once every RPC has finalized its block.
@@ -159,7 +160,7 @@ export function settler({ journal, account, chainId, token, pub, others = [], wa
     return serial(async () => {
       await check();
       const row = journal.get(jobId);
-      insist(row && row.state === 'signed' && !journal.escrowOf(jobId) && row.payee === account.address &&
+      insist(row && row.state === 'signed' && !journal.escrowOf(jobId) && (row.payee === payee || row.payee === account.address) &&
         row.token === address && row.chain_id === chainId && !prepaid.has(jobId), 'no unsettled payment for this job');
       const [used, simulated] = await Promise.all([read('authorizationState', [row.payer, row.nonce]),
         pub.simulateContract(request(row)).then(() => null, error => error)]);
