@@ -13,6 +13,7 @@ test('a person is counted by page and, when arriving, by where they came from', 
   assert.deepEqual(counters({ uri: '/api/0123456789abcdef.html', referer: 'https://www.bing.com/' }), ['api-page person', 'visit from-search']);
   assert.deepEqual(counters({ uri: '/apis/weather.html', referer: 'https://chatgpt.com/c/1' }), ['category person', 'visit from-ai']);
   assert.deepEqual(counters({ uri: '/site/docs/cli.html', referer: 'https://github.com/x' }), ['docs person', 'visit from-other-site']);
+  assert.deepEqual(counters({ uri: '/sell-inference.html', referer: 'https://silkbroad.com/' }), ['sell-inference person']);
   assert.deepEqual(counters({ uri: '/catalog.html', referer: 'https://silkbroad.com/' }), ['catalog person']);
 });
 

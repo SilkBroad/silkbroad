@@ -17,6 +17,9 @@ function kind(uri) {
   const path = uri.replace(/^\/site(?=\/)/, '');
   if (path === '/' || path === '/index.html') return 'home';
   if (path === '/catalog.html') return 'catalog';
+  if (path === '/buy-inference.html') return 'buy-inference';
+  if (path === '/sell-inference.html') return 'sell-inference';
+  if (path === '/market.html') return 'sellers';
   if (path === '/status.html') return 'status';
   if (path === '/silkbroad.mjs') return 'cli-download';
   if (path === '/llms.txt' || path === '/server.json') return 'agent-file';
