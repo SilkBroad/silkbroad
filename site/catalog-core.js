@@ -102,6 +102,11 @@ export function itemName(entry) {
   return s;
 }
 
+// "123 buyers in 30 days" for an API whose source reports paying wallets, '' for the rest.
+export const buyersNote = entry => Number.isSafeInteger(entry.buyers) && entry.buyers > 0
+  ? `${entry.buyers.toLocaleString('en-US')} buyer${entry.buyers === 1 ? '' : 's'} in 30 days` : '';
+export const BUYERS_MEANING = 'Buyers are wallets that paid the original API directly in the last 30 days, as Coinbase\'s x402 list reports it. They are not sales on SilkBroad.';
+
 export const usd = (credits, atomsPerCredit = 1000) => '$' + (credits * atomsPerCredit / 1e6).toFixed(3);
 
 // Words in the query must all appear in the description, id, method or service (case-insensitive).

@@ -369,8 +369,8 @@ let landingApis = '';
 if (hasSnapshot) {
   const catalog = JSON.parse(readFileSync(snapshot, 'utf8'));
   const chrome = { header: header('../', 'apis'), footer: footer('../'), origin: SITE_ORIGIN };
-  const { files, cats, entries } = apiSite(catalog, chrome);
-  landingApis = landingCategories(cats, catalog);
+  const { files, cats, entries, top } = apiSite(catalog, chrome);
+  landingApis = landingCategories(cats, catalog, top);
   writeFileSync(join(out, 'status-snapshot.json'), JSON.stringify(summarizeCatalog({ ...catalog, entries })));
   mkdirSync(join(out, 'apis'), { recursive: true });
   mkdirSync(join(out, 'api'), { recursive: true });
