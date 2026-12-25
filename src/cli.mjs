@@ -38,7 +38,7 @@ const usage = `SilkBroad local prototype (no money; use only on a trusted machin
   silkbroad x402 --offer CREDITS (--connector PACKAGE | --connector-cmd "CMD ARGS" | --connector-url URL) --pay NET --pay-token ADDR
                  --pay-wallet EVMKEY --pay-journal FILE [--pay-mainnet] [--pay-rpc URL [--pay-rpc2 URL]] [--bind HOST:PORT]
                  [--public-url https://HOST] [--description TEXT] [--x402-input-schema JSON] [--x402-output-schema JSON]
-                 [--x402-input-example JSON] [--facilitator cdp|https://URL]
+                 [--x402-input-example JSON] [--facilitator cdp|https://URL] [--channel ADDR --channel-bps N]
   silkbroad serve --key FILE --bind IPV4:PORT [--public-url https://HOST:PORT] [--offer SIM_PRICE] [--ollama-model MODEL:TAG [--ollama-port PORT]]
                   [--source-from KEY@URL --source-cap SIM_CAP]
                   [--upstream-openai URL --upstream-model MODEL --upstream-key-file FILE
@@ -51,6 +51,8 @@ const usage = `SilkBroad local prototype (no money; use only on a trusted machin
                   [--connector-offers FILE.json|URL] [--pay-settle-first]  # more offers: [{ url, offer }] HTTP connectors (e.g. x402 resale ladder)
                   [--tunnel-allow HOST:PORT... | a tunnel connector] [--tunnel-price N [--tunnel-per unit:byte|unit:kib|unit:mib]]  # with --peer-transport-buyer
   silkbroad earnings --pay-journal FILE [--pay-rpc URL]  # seller's realized test-token earnings (finalized minus prepaid credit owed)
+  silkbroad channel-split --seller ADDR --channel ADDR --channel-bps N [--pay NET --pay-token ADDR --pay-wallet EVMKEY --pay-rpc URL
+                 [--min-atoms N]]  # the payment split of a sales channel; with --pay..., pays out what it holds (test networks)
   silkbroad escrow-settle --verdict FILE --pay-wallet EVMKEY --pay-rpc URL [--wait-open S] [--refund-expired]  # settle a review escrow (#48)
   silkbroad report --key FILE --subject-type peer|listing --subject ID --reason abuse|fraud|prohibited-service|spam|low-quality
   silkbroad report --key FILE --reason overcharged --receipt FILE   # disputed receipt (one saved buy receipt line) as evidence
@@ -143,6 +145,8 @@ const usage = `SilkBroad local prototype (no money; use only on a trusted machin
   --pay-rpc URL [--pay-rpc2 URL] the seller submits delivered jobs on chain and records them once finalized, resuming
   from the journal after a restart. Needs npm ci in integration/testnet-payment. --pay base --pay-token
   0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --pay-mainnet pays real Base mainnet USDC (no review escrows there).
+  serve and x402 --channel ADDR --channel-bps N (1-1000) advertise a payment split as payTo, so a sales channel gets N/10000 of each
+  payment and the seller the rest; test networks only, no channel charges a fee today (docs/CHANNEL-FEES.md).
   x402 sells one connector as a plain x402 HTTP endpoint (POST /SERVICE, GET/HEAD answer the 402; exact requirements, PAYMENT-SIGNATURE
   or X-PAYMENT pays one call of --offer credits); the seller checks and settles the authorization itself by default.
   --facilitator cdp (key in CDP_API_KEY_ID/CDP_API_KEY_SECRET env) or URL verifies each payment there and settles it
@@ -341,6 +345,14 @@ async function testnetPayment() {
   }
 }
 const payOptions = ['pay', 'pay-token', 'pay-wallet'];
+// A sales channel's share of the seller's payments (docs/CHANNEL-FEES.md).
+const channelOptions = ['channel', 'channel-bps'];
+function channelTerms(o) {
+  insist((o.channel === undefined) === (o['channel-bps'] === undefined), 'provide --channel with --channel-bps');
+  if (o.channel === undefined) return undefined;
+  insist(/^[1-9][0-9]{0,3}$/.test(o['channel-bps']), '--channel-bps must be 1-1000');
+  return { address: o.channel, bps: Number(o['channel-bps']) };
+}
 // --pay-mainnet confirms a --pay network that moves real USDC (base); test networks refuse it.
 const mainnet = o => o['pay-mainnet'] === true;
 function checkPayOptions(o, extra) {
@@ -525,7 +537,7 @@ async function main() {
     console.log(publicID(loadKey(required(o, 'key'))));
   } else if (command === 'serve') {
     const o = opts(args,
-      ['key', 'bind', 'peer', 'offer', 'bid', 'bid-max', 'bid-service', 'bid-model', 'ollama-model', 'ollama-port', 'llama-model', 'llama-port', 'source-from', 'source-cap', 'tls-cert', 'tls-key', 'peer-cert', 'upstream-openai', 'upstream-model', 'upstream-key-file', 'upstream-cost', 'margin', 'peer-transport-buyer', 'gossip-peer', 'peer-transport-ws', 'public-url', 'share-report', 'share-trust-list', 'max-concurrent', 'capacity', 'max-seconds', 'per', 'step', 'period', 'pass-jobs', 'max-prompt-bytes', 'max-output-bytes', 'key-rate', 'ip-rate', 'connector', 'connector-config', 'connector-cmd', 'connector-url', 'resell-x402', 'resell-service', 'resell-wallet', 'resell-max', 'resell-method', 'resell-catalog', 'connector-offers', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2', 'pay-batch', 'pay-deposit-max', 'escrow', 'escrow-reviewer', 'escrow-max-seconds', 'tunnel-allow', 'tunnel-price', 'tunnel-per', 'relay', 'accept', 'trust-reporter', 'trust-curator', 'announce-route', 'verdict-key', 'verdict-rpc', 'claims-dir', 'claims-window', 'refund-policy'],
+      ['key', 'bind', 'peer', 'offer', 'bid', 'bid-max', 'bid-service', 'bid-model', 'ollama-model', 'ollama-port', 'llama-model', 'llama-port', 'source-from', 'source-cap', 'tls-cert', 'tls-key', 'peer-cert', 'upstream-openai', 'upstream-model', 'upstream-key-file', 'upstream-cost', 'margin', 'peer-transport-buyer', 'gossip-peer', 'peer-transport-ws', 'public-url', 'share-report', 'share-trust-list', 'max-concurrent', 'capacity', 'max-seconds', 'per', 'step', 'period', 'pass-jobs', 'max-prompt-bytes', 'max-output-bytes', 'key-rate', 'ip-rate', 'connector', 'connector-config', 'connector-cmd', 'connector-url', 'resell-x402', 'resell-service', 'resell-wallet', 'resell-max', 'resell-method', 'resell-catalog', 'connector-offers', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2', 'pay-batch', 'pay-deposit-max', ...channelOptions, 'escrow', 'escrow-reviewer', 'escrow-max-seconds', 'tunnel-allow', 'tunnel-price', 'tunnel-per', 'relay', 'accept', 'trust-reporter', 'trust-curator', 'announce-route', 'verdict-key', 'verdict-rpc', 'claims-dir', 'claims-window', 'refund-policy'],
       ['peer', 'peer-cert', 'peer-transport-buyer', 'gossip-peer', 'share-report', 'share-trust-list', 'tunnel-allow', 'trust-reporter', 'trust-curator', 'announce-route', 'escrow-reviewer'], ['pay-mainnet', 'referrals', 'digest-service', 'review-service', 'peer-transport', 'no-peer-transport', 'open-admission', 'gossip-open', 'pay-settle-first']);
     // The peer transport is on by default when integration/peer-transport is installed (#107). Any libp2p flag requires it;
     // with none, the node joins as an open gossip peer on loopback. --no-peer-transport keeps the node HTTP-only.
@@ -569,6 +581,8 @@ async function main() {
     insist(!o['open-admission'] || o.offer !== undefined || o['upstream-cost'] !== undefined, '--open-admission requires --offer');
     checkPayOptions(o, 'pay-journal');
     insist(o.pay !== undefined || (o['pay-rpc'] === undefined && o['pay-rpc2'] === undefined), '--pay-rpc needs --pay');
+    const channel = channelTerms(o);
+    insist(o.pay !== undefined || channel === undefined, '--channel needs --pay');
     insist(o.pay !== undefined || o['pay-batch'] === undefined, '--pay-batch needs --pay');
     insist(o.pay !== undefined || o['pay-deposit-max'] === undefined, '--pay-deposit-max needs --pay');
     // Review escrow (#48): --escrow CONTRACT with one or more --escrow-reviewer ADDR; a fixed-price paid offer only.
@@ -735,7 +749,7 @@ async function main() {
     const paid = o.pay === undefined ? undefined : (await testnetPayment()).servePayment({
       network: o.pay, token: o['pay-token'], walletFile: o['pay-wallet'], journalFile: o['pay-journal'], mainnet: mainnet(o),
       rpc: o['pay-rpc'], rpc2: o['pay-rpc2'], log: (status, data) => emit({ status, ...data }),
-      prepayJobs: o['pay-batch'] === undefined ? undefined : credits(o['pay-batch'], 'pay-batch'),
+      channel, prepayJobs: o['pay-batch'] === undefined ? undefined : credits(o['pay-batch'], 'pay-batch'),
       // A metered offer (--per) and paid tunnels take deposits of up to --pay-deposit-max atoms (#104, #106).
       metered: o.per !== undefined, settleFirst: o['resell-x402'] !== undefined || catalog.length > 0 || o['pay-settle-first'] === true, ...(o['pay-deposit-max'] === undefined ? {} : { maxDeposit: credits(o['pay-deposit-max'], 'pay-deposit-max') }),
       ...(o.escrow === undefined ? {} : { escrow: { contract: o.escrow, reviewers: o['escrow-reviewer'], maxSeconds: Number(o['escrow-max-seconds'] ?? 86400) } }) });
@@ -798,9 +812,10 @@ async function main() {
       return value;
     };
     // A plain x402 HTTP endpoint in front of one connector, so any x402 client can pay per call without SilkBroad.
-    const o = opts(args, ['bind', 'public-url', 'offer', 'description', 'x402-input-schema', 'x402-output-schema', 'x402-input-example', 'facilitator', 'connector', 'connector-cmd', 'connector-url', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2'], [], ['pay-mainnet']);
+    const o = opts(args, ['bind', 'public-url', 'offer', 'description', 'x402-input-schema', 'x402-output-schema', 'x402-input-example', 'facilitator', 'connector', 'connector-cmd', 'connector-url', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2', ...channelOptions], [], ['pay-mainnet']);
     checkPayOptions(o, 'pay-journal');
     required(o, 'pay');
+    const channel = channelTerms(o);
     const price = credits(required(o, 'offer'), 'offer');
     insist(price > 0, '--offer must be at least 1');
     const sources = ['connector', 'connector-cmd', 'connector-url'].filter(name => o[name] !== undefined);
@@ -816,7 +831,7 @@ async function main() {
       mainnet: mainnet(o), rpc: o['pay-rpc'], rpc2: o['pay-rpc2'], connector: spawned.connector, atoms: price * payment.ATOMS_PER_CREDIT,
       bind: o.bind ?? '127.0.0.1:0', description: o.description,
       inputSchema: jsonOption(o, 'x402-input-schema'), outputSchema: jsonOption(o, 'x402-output-schema'),
-      inputExample: jsonOption(o, 'x402-input-example'), facilitator: o.facilitator,
+      inputExample: jsonOption(o, 'x402-input-example'), facilitator: o.facilitator, channel,
       ...(o['public-url'] === undefined ? {} : { resourceUrl: o['public-url'].replace(/\/$/, '') + '/' + spawned.connector.service }),
       log: (status, data) => emit({ status, ...data }) });
     emit({ status: 'x402-listening', origin: x402.origin, resource: x402.resourceUrl, payTo: x402.payTo, service: spawned.connector.service,
@@ -826,6 +841,15 @@ async function main() {
       .catch(error => { console.error(error.message); process.exitCode = 1; }); };
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
+  } else if (command === 'channel-split') {
+    const o = opts(args, ['seller', ...channelOptions, ...payOptions, 'pay-rpc', 'min-atoms']);
+    checkPayOptions(o, 'pay-rpc');
+    required(o, 'channel');
+    insist(o['min-atoms'] === undefined || o.pay !== undefined, '--min-atoms needs --pay');
+    const { address, bps } = channelTerms(o);
+    emit(await (await testnetPayment()).channelSplit({ terms: { seller: required(o, 'seller'), channel: address, bps },
+      network: o.pay, token: o['pay-token'], walletFile: o['pay-wallet'], rpc: o['pay-rpc'],
+      ...(o['min-atoms'] === undefined ? {} : { minAtoms: credits(o['min-atoms'], 'min-atoms') }) }));
   } else if (command === 'escrow-settle') {
     // #48: settle a review escrow on chain from `buy --verdict-out FILE` (or refund it after the deadline).
     const o = opts(args, ['verdict', 'pay-wallet', 'pay-rpc', 'wait-open'], [], ['refund-expired']);

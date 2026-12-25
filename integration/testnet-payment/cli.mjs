@@ -7,6 +7,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { insist } from '../../src/protocol.mjs';
 import { escrowIdOf, escrowTerms, PaymentJournal, typedVerdict } from './exact.mjs';
 import { chainClients, settler } from './settle.mjs';
+import { collectSplit, splitAddress } from './split.mjs';
 import { escrowOutcome, readVerdict, settleEscrow } from './escrow.mjs';
 import { buyerEscrowPayment, buyerMeteredPayment, buyerPayment, fileCredit, paymentDetails, sellerMeteredPayment, sellerPayment } from './wire.mjs';
 
@@ -25,6 +26,8 @@ export const NETWORKS = {
       [getAddress('0x4ed1ff679e295d36af42a40087878bce203062ac')]: { name: 'SilkBroad Test Dollar', version: '2' },
       // Same test token with transfer(), so a review escrow can pay it out (SilkBroad/contracts docs/DEPLOYMENTS.md).
       [getAddress('0x7c2c473fe8587491e8c1acb74c30bb9ed022e620')]: { name: 'SilkBroad Test Dollar', version: '2' },
+      // Same again with approve/transferFrom, which a channel split needs to pay out (split.mjs).
+      [getAddress('0xb609e99255dfebefcc68ef19c065c027d5cc9183')]: { name: 'SilkBroad Test Dollar', version: '2' },
     },
   },
   // Base mainnet, Circle USDC (6 decimals, so 1000 atoms per credit = $0.001). The domain is the one x402 uses;
@@ -57,25 +60,47 @@ function account(walletFile) {
   return privateKeyToAccount(readFileSync(walletFile, 'utf8').trim());
 }
 
+// The seller's payTo: its own wallet, or with channel { address, bps } the payment split of that sales channel
+// (split.mjs). There is no channel fee today, so mainnet refuses one.
+function payee(seller, channel, real) {
+  if (channel === undefined) return seller.address;
+  insist(!real, '--channel only on test networks: ' + testNames + ' (no channel charges a fee today)');
+  return splitAddress({ seller: seller.address, channel: channel.address, bps: channel.bps });
+}
+
+// `silkbroad channel-split`: the split address of { seller, channel, bps }; with rpc and a gas wallet, also pays out
+// what it holds. Test networks only.
+export async function channelSplit({ terms, network, token, walletFile, rpc, minAtoms }) {
+  if (rpc === undefined) return { ...terms, split: splitAddress(terms) };
+  const { chainId, token: address } = resolve(network, token);
+  const sender = account(walletFile);
+  const { pub, wallet } = chainClients({ chainId, rpc, account: sender });
+  insist(await pub.getChainId() === chainId, 'RPC reports a different chain');
+  return collectSplit({ terms, token: address, pub, wallet, account: sender, minAtoms });
+}
+
 // Seller: offer carries the payment terms; each paid job is verified and journaled before it runs.
 // With rpc, delivered jobs are submitted on chain and finalized in the background (see settle.mjs).
 // prepayJobs K lets a buyer prepay up to K jobs in one authorization (one on-chain transfer, #66).
 // metered: the node's offer is metered (--per), so its hook takes deposits of up to maxDeposit atoms (#104).
 // tunnelHook always takes deposits: paid byte tunnels are metered (#106). Both share the one journal.
 // escrow { contract, reviewers, maxSeconds }: the offer also takes review escrow payments (#48); settlement opens them.
-export function servePayment({ network, token, walletFile, journalFile, rpc, rpc2, log, prepayJobs, metered = false, maxDeposit = DEFAULT_MAX_DEPOSIT, escrow, mainnet, settleFirst = false }) {
+export function servePayment({ network, token, walletFile, journalFile, rpc, rpc2, log, prepayJobs, metered = false, maxDeposit = DEFAULT_MAX_DEPOSIT, escrow, mainnet, settleFirst = false, channel }) {
   const { chainId, token: address, name, version, mainnet: real } = resolve(network, token, mainnet);
   const seller = account(walletFile);
   insist(!metered || escrow === undefined, '--escrow is for fixed-price offers');
   insist(!real || escrow === undefined, '--escrow only on test networks: ' + testNames);
-  const details = paymentDetails({ chainId, token: address, name, version, payTo: seller.address, atomsPerCredit: ATOMS_PER_CREDIT, prepayJobs, escrow });
+  insist(channel === undefined || (!settleFirst && escrow === undefined),
+    '--channel is for plain payments: a resale pays its upstream from the seller wallet, and an escrow has its own payout');
+  const payTo = payee(seller, channel, real);
+  const details = paymentDetails({ chainId, token: address, name, version, payTo, atomsPerCredit: ATOMS_PER_CREDIT, prepayJobs, escrow });
   insist(!settleFirst || (rpc !== undefined && !metered && prepayJobs === undefined && escrow === undefined),
     'settling before the job (resale) needs --pay-rpc and one plain payment per job: no --per, --pay-batch or --escrow');
   const journal = new PaymentJournal(journalFile);
   insist(rpc !== undefined || rpc2 === undefined, '--pay-rpc2 needs --pay-rpc');
   const settle = rpc === undefined ? undefined :
-    settler({ journal, account: seller, chainId, token: address, log, ...(real ? { domain: { name, version } } : {}), ...chainClients({ chainId, rpc, rpc2, account: seller }) });
-  const deposits = sellerMeteredPayment({ details: paymentDetails({ chainId, token: address, name, version, payTo: seller.address,
+    settler({ journal, account: seller, payee: payTo, chainId, token: address, log, ...(real ? { domain: { name, version } } : {}), ...chainClients({ chainId, rpc, rpc2, account: seller }) });
+  const deposits = sellerMeteredPayment({ details: paymentDetails({ chainId, token: address, name, version, payTo,
     atomsPerCredit: ATOMS_PER_CREDIT, maxDeposit }), journal });
   insist(!metered || prepayJobs === undefined, '--pay-batch is for fixed-price offers; metered offers take deposits');
   const hook = metered ? deposits : sellerPayment({ details, journal });
@@ -216,19 +241,20 @@ export async function escrowOutcomes({ escrows, rpc, pub = createPublicClient({ 
 
 // `silkbroad x402`: a plain x402 HTTP endpoint in front of one connector, priced at `atoms` per call.
 // With rpc, the payer's balance is checked before each job and delivered calls are settled on chain in the background.
-export async function serveX402({ network, token, walletFile, journalFile, rpc, rpc2, mainnet, connector, atoms, bind, resourceUrl, description, inputSchema, outputSchema, inputExample, facilitator, log }) {
+export async function serveX402({ network, token, walletFile, journalFile, rpc, rpc2, mainnet, connector, atoms, bind, resourceUrl, description, inputSchema, outputSchema, inputExample, facilitator, channel, log }) {
   const { chainId, token: address, name, version, mainnet: real } = resolve(network, token, mainnet);
   const seller = account(walletFile);
+  const payTo = payee(seller, channel, real);
   const journal = new PaymentJournal(journalFile);
   insist(rpc !== undefined || rpc2 === undefined, '--pay-rpc2 needs --pay-rpc');
   const clients = rpc === undefined ? undefined : chainClients({ chainId, rpc, rpc2, account: seller });
   // With a facilitator it submits the payments; the settler only follows them to finality (when --pay-rpc is given).
-  const settle = clients && settler({ journal, account: seller, chainId, token: address, log,
+  const settle = clients && settler({ journal, account: seller, payee: payTo, chainId, token: address, log,
     ...(real ? { domain: { name, version } } : {}), ...clients });
   const { startX402 } = await import('./x402.mjs');
   const { facilitatorFrom } = await import('./facilitator.mjs');
   const server = await startX402({ bind, connector, journal, resourceUrl, description, inputSchema, outputSchema, inputExample,
     facilitator: facilitatorFrom(facilitator), pub: clients?.pub, log,
-    terms: { chainId, token: address, name, version, payTo: seller.address, atoms } });
-  return { ...server, payTo: seller.address, journal, settle };
+    terms: { chainId, token: address, name, version, payTo, atoms } });
+  return { ...server, payTo, journal, settle };
 }

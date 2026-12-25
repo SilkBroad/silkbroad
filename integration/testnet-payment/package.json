@@ -5,6 +5,6 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
-  "scripts": { "test": "node --test check.mjs x402-check.mjs x402-upstream-check.mjs facilitator-check.mjs pay-once-check.mjs wallet-check.mjs" },
+  "scripts": { "test": "node --test check.mjs x402-check.mjs x402-upstream-check.mjs facilitator-check.mjs pay-once-check.mjs wallet-check.mjs split-check.mjs" },
   "dependencies": { "viem": "2.58.11" }
 }

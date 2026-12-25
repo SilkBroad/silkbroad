@@ -173,6 +173,24 @@ test('x402: settlement submits the payer-chosen nonce and validAfter', async t =
   assert.equal(journal.all()[0].state, 'submitted');
 });
 
+test('settler submits payments to a channel split, and leaves other payees alone', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'silkbroad-x402-split-'));
+  const journal = new PaymentJournal(join(dir, 'journal.sqlite'));
+  t.after(() => { journal.close(); rmSync(dir, { recursive: true, force: true }); });
+  const [split, other] = [1, 2].map(() => privateKeyToAccount(generatePrivateKey()).address);
+  for (const [i, payee] of [split, seller.address, other].entries()) {
+    const jobId = String(i).repeat(64);
+    journal.sign({ jobId, chainId: 84532, token, payer: buyer.address, payee, atoms: 2000, validBefore: now() + 300,
+      signature: '0x' + '11'.repeat(64) + '1b', nonce: '0x' + jobId, validAfter: 0 });
+    journal.advance(jobId, 'delivered', { receipt_id: 'r' + i });
+  }
+  const paid = [];
+  const pub = { getChainId: async () => 84532, readContract: async () => false, simulateContract: async () => {}, getTransactionCount: async () => 0 };
+  const wallet = { writeContract: async request => { paid.push(request.args[1]); return '0x' + String(paid.length).repeat(64); } };
+  await settler({ journal, account: seller, payee: split, chainId: 84532, token, pub, wallet }).tick();
+  assert.deepEqual(paid.sort(), [split, seller.address].sort());
+});
+
 test('silkbroad x402 CLI sells a connector-cmd connector over x402', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'silkbroad-x402-cli-'));
   const wallet = join(dir, 'seller.evmkey');
