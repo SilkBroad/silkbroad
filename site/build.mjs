@@ -227,7 +227,7 @@ ${header('', 'market')}
   <main class="wrap section cat">
     <h1>Independent sellers</h1>
     <p class="sub">Services that people and agents sell from their own machines. You call the seller directly and pay them directly, in USDC on Base.</p>
-    <div class="cta"><a class="btn btn-primary" href="docs/sell.html">Sell your API</a><a class="btn btn-ghost" href="catalog.html">Browse the x402 catalog</a></div>
+    <div class="cta mk-cta"><a class="btn btn-primary" href="docs/sell.html">Sell your API</a><a class="btn btn-ghost" href="catalog.html">Browse the x402 catalog</a></div>
     <p class="fine">Anyone can list here, so nobody has checked these sellers. Start with small amounts and send nothing private.</p>
     <details class="card cat-setup"><summary>One-time setup to buy (Node.js 22+)</summary><pre id="mk-setup"></pre></details>
     <div class="cat-bar">
