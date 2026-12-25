@@ -53,6 +53,9 @@ export default function httpApi(config) {
   if (!Array.isArray(paths) || !paths.length || !paths.every(p => typeof p === 'string' && p.startsWith('/'))) fail('config.paths must list paths starting with /');
   const maxBody = config.maxBodyBytes ?? 8192;
   const maxResponse = config.maxResponseBytes ?? 3072;
+  if (!Number.isInteger(maxResponse) || maxResponse < 1 || maxResponse > 32_000) fail('maxResponseBytes must be 1-32000');
+  // The answer travels inside a JSON string, which can double it; the node's default output limit is 4 KB.
+  const maxOutputBytes = Math.min(65_536, maxResponse * 2 + 512);
   const timeoutMs = config.timeoutMs ?? 10_000;
   const headers = readSecrets(config.secretsFile);
   const prefix = base.pathname.replace(/\/$/, '');
@@ -79,7 +82,7 @@ export default function httpApi(config) {
   return {
     service: config.service ?? 'http/api-v1',
     // Public: what a buyer may call, never the upstream URL's secrets or headers.
-    details: { ...(config.name ? { api: config.name } : {}), methods, paths, maxResponseBytes: maxResponse },
+    details: { ...(config.name ? { api: config.name } : {}), methods, paths, maxResponseBytes: maxResponse, ...(maxResponse > 3072 ? { maxOutputBytes } : {}) },
     validate,
     async *run(input, { signal, meter, emit }) {
       const method = validate(input);

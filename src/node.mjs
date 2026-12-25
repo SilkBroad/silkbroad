@@ -21,7 +21,8 @@ import { checkQuoteAcceptance } from './quote-acceptance.mjs';
 import {
   DEFAULT_CONCURRENCY, DEFAULT_IP_RATE, DEFAULT_KEY_RATE, MAX_CONCURRENCY, MAX_RATE, RateLimiter, Rejection, Simulation,
 } from './simulation.mjs';
-import { CATALOG, CLAIMS, LISTINGS, JOBS, PAID_SETTLEMENT, PAYMENT_HEADER, CREDIT_HEADER, LOCAL_BIDS, LOCAL_CAPACITY, LOCAL_REFERRALS, LOCAL_REPORTS, LOCAL_TRUST_LISTS, REFERRALS, REPORTS, getChangedJSON, getJSON, readJSON, sendCachedJSON, sendJSON } from './transport.mjs';
+import { marketDirectory, MarketRefusal } from './market.mjs';
+import { CATALOG, CLAIMS, LISTINGS, MARKET, JOBS, PAID_SETTLEMENT, PAYMENT_HEADER, CREDIT_HEADER, LOCAL_BIDS, LOCAL_CAPACITY, LOCAL_REFERRALS, LOCAL_REPORTS, LOCAL_TRUST_LISTS, REFERRALS, REPORTS, getChangedJSON, getJSON, readJSON, sendCachedJSON, sendJSON } from './transport.mjs';
 
 // One signed chunk per this many milliseconds at most, plus one at the start (#63).
 export const CHUNK_BATCH_MS = 100;
@@ -57,7 +58,7 @@ export async function startNode({
   key, listen, peers, price, demand, bidMax, adapter: givenAdapter = mock, connector, bidTarget = inferenceTarget(), pullInterval = PULL_INTERVAL, tls, referrals = false, policy: givenPolicy, shareReports = [], reportGossip = false, shareTrustLists = [],
   requireQuote = false, publicUrl, payment, maxConcurrent = DEFAULT_CONCURRENCY,
   openAdmission = false, keyRate = DEFAULT_KEY_RATE, ipRate = DEFAULT_IP_RATE, maxSeconds, gossipHub = false, per, step, period, passJobs,
-  capacity, claims, extraOffers = [],
+  capacity, claims, extraOffers = [], description, exampleInput, market,
 }) {
   // Problem reports (#289, spec claims.md): { dir, policy? } stores buyers' claims in dir and, with a policy,
   // signs details.claims { window, refund } into the offer.
@@ -78,6 +79,15 @@ export async function startNode({
     integer(extra.price, 0, MAX_CREDITS, 'extra offer price');
     insist(!adapters.has(extra.adapter.id), 'each offer needs its own service: ' + extra.adapter.id);
     adapters.set(extra.adapter.id, extra.adapter);
+  }
+  // What a stranger reads about the main offer (spec listings.md): plain text and one example input.
+  const about = { ...(description === undefined ? {} : { description }), ...(exampleInput === undefined ? {} : { exampleInput }) };
+  insist(Object.keys(about).length === 0 || price !== undefined, 'a description needs a seller offer');
+  if (description !== undefined) string(description, 1, 300, 'offer description (1-300 UTF-8 bytes)');
+  if (exampleInput !== undefined) {
+    insist(exampleInput && typeof exampleInput === 'object' && !Array.isArray(exampleInput) && encode(exampleInput).length <= 512,
+      'the example input must be a JSON object of at most 512 bytes');
+    try { await adapter.validate(exampleInput); } catch (error) { insist(false, 'the service refuses the example input: ' + error.message); }
   }
   // Optional metering (#100): price per job, second or unit:NAME instead of one fixed price per job.
   if (per !== undefined) {
@@ -224,7 +234,7 @@ export async function startNode({
       if (price !== undefined) {
         const offer = sign('listing', {
           ...base, side: 'offer', service: adapter.id,
-          details: { ...adapter.details, offerNonce, ...(maxSeconds === undefined ? {} : { maxSeconds }), ...(step === undefined ? {} : { step }), ...(period === undefined ? {} : { period }), ...(passJobs === undefined ? {} : { passJobs }), ...(payment ? { payment: payment.details } : {}), ...(requireQuote ? { quoteRequired: true, quoteAcceptanceRequired: true } : {}), ...(routes ? { routes } : {}), ...(advertiseCapacity ? { capacity: capacityNow() } : {}), ...(claims?.policy ? { claims: claims.policy } : {}) },
+          details: { ...adapter.details, ...about, offerNonce, ...(maxSeconds === undefined ? {} : { maxSeconds }), ...(step === undefined ? {} : { step }), ...(period === undefined ? {} : { period }), ...(passJobs === undefined ? {} : { passJobs }), ...(payment ? { payment: payment.details } : {}), ...(requireQuote ? { quoteRequired: true, quoteAcceptanceRequired: true } : {}), ...(routes ? { routes } : {}), ...(advertiseCapacity ? { capacity: capacityNow() } : {}), ...(claims?.policy ? { claims: claims.policy } : {}) },
           terms: offerTerms(price, per),
         }, key);
         offers.set(envelopeID(offer), offer);
@@ -550,6 +560,14 @@ export async function startNode({
         sendCachedJSON(req, res, ownListings());
       } else if (req.method === 'GET' && req.url === CATALOG) {
         sendJSON(res, 200, localCatalog());
+      } else if (directory && req.method === 'GET' && (req.url === MARKET || req.url.startsWith(MARKET + '?'))) {
+        const query = new URL(req.url, 'http://local').searchParams;
+        sendCachedJSON(req, res, directory.listings({ service: query.get('service') ?? undefined, seller: query.get('seller') ?? undefined }));
+      } else if (directory && req.method === 'POST' && req.url === MARKET) {
+        let payload;
+        try { payload = await readJSON(req, 1024); } catch { throw new Rejection(400, 'invalid_origin'); }
+        try { sendJSON(res, 200, await directory.announce(payload)); }
+        catch (error) { throw error instanceof MarketRefusal ? new Rejection(error.status, error.message) : error; }
       } else if (referrals && req.method === 'GET' && req.url === REFERRALS) {
         // Only direct, locally pinned records are eligible to be shared. Don't amplify relayed leads.
         sendJSON(res, 200, liveDirect().filter(env => policy.relays(env.publicKey)).slice(0, MAX_REFERRALS_PER_RELAY));
@@ -646,6 +664,11 @@ export async function startNode({
   // Clients keep idle connections for 4 s; the server holds them a little longer so it never closes first.
   server.keepAliveTimeout = 6000;
   const { host, port } = bindAddress(listen);
+  // Market directory (spec transport.md#market-directory): market = { deny? } lists strangers' offers on /v1/market.
+  const directory = market === undefined ? null : marketDirectory({ self: id, deny: market.deny, keeps: k => policy.keeps(k),
+    loopback: host === '127.0.0.1' && publicUrl === undefined });
+  const marketTimer = directory ? setInterval(() => void directory.refresh(), 5000) : null;
+  marketTimer?.unref();
   const publicBind = host !== '127.0.0.1';
   insist(!publicBind || (tls && publicUrl !== undefined), 'binding beyond loopback requires TLS and a public URL');
   if (publicUrl !== undefined) insist(peerOrigin(publicUrl).startsWith('https://'), 'public URL must be HTTPS');
@@ -686,6 +709,7 @@ export async function startNode({
     stop() {
       clearInterval(interval);
       clearInterval(relayInterval);
+      clearInterval(marketTimer);
       return new Promise((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());
         server.closeAllConnections();

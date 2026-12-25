@@ -446,3 +446,8 @@ a.st-bar-label:hover { color: var(--blue-1); }
 @media (prefers-reduced-motion: reduce) {
   .st-orb span:nth-child(2), .st-orb span:nth-child(3), .st-teaser-dot { animation: none; }
 }
+.cat.wrap { padding-left: 20px; padding-right: 20px; }
+.mk-cta { justify-content: flex-start; margin: 22px 0; }
+.mk-check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.cat-bar .mk-check input { flex: none; width: 16px; height: 16px; padding: 0; }
+#mk-count { margin: 12px 0; }

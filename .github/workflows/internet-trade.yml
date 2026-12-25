@@ -1,6 +1,7 @@
-# One paid job between two hosts over the public Internet (issue #14). Base Sepolia and the
-# SilkBroad test token only. The seller runs on one runner behind a no-account Cloudflare quick
-# tunnel; the buyer runs on another runner and reaches it only through that public HTTPS URL.
+# Two strangers trade through the live market, following docs/SELL.md with the published one-file CLI. The seller
+# runs on one runner behind a no-account quick tunnel and announces itself to the entry node; the buyer runs on
+# another runner, finds the offer in the market and pays the seller directly. Base Sepolia and the SilkBroad test
+# token only: the offer shows up on silkbroad.com/market.html as a test offer until the run ends.
 # All keys are generated for this run and thrown away. The setup job prints the two wallet
 # addresses and waits until an operator tops them up (integration/testnet-payment/fund.mjs).
 # Starts on a push whose commit message contains [internet-trade], or by hand.
@@ -13,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 env:
   RPC: https://sepolia.base.org
@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      seller: ${{ steps.keys.outputs.seller }}
       keys: ${{ steps.keys.outputs.keys }}
       seller_wallet: ${{ steps.keys.outputs.seller_wallet }}
       buyer_wallet: ${{ steps.keys.outputs.buyer_wallet }}
@@ -41,7 +42,7 @@ jobs:
         id: keys
         run: |
           mkdir -p "$RUNNER_TEMP/k" && cd "$RUNNER_TEMP/k"
-          node "$GITHUB_WORKSPACE/src/cli.mjs" keygen --out seller.id
+          echo "seller=$(node "$GITHUB_WORKSPACE/src/cli.mjs" keygen --out seller.id)" >> "$GITHUB_OUTPUT"
           node "$GITHUB_WORKSPACE/src/cli.mjs" keygen --out buyer.id
           SELLER_WALLET=$(node "$GITHUB_WORKSPACE/integration/testnet-payment/wallet.mjs" seller.evmkey)
           BUYER_WALLET=$(node "$GITHUB_WORKSPACE/integration/testnet-payment/wallet.mjs" buyer.evmkey)
@@ -74,14 +75,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci
-        working-directory: integration/testnet-payment
-      - name: Seller behind a quick tunnel
+      - name: Seller behind a quick tunnel, announced to the market
         run: |
           mkdir -p "$RUNNER_TEMP/k" && cd "$RUNNER_TEMP/k" && echo '${{ needs.setup.outputs.keys }}' | base64 -d | tar xz
+          curl -fsSLO https://silkbroad.com/silkbroad.mjs
+          curl -fsSLO https://silkbroad.com/http-api.mjs
+          node -e "require('node:http').createServer((q, r) => r.end(JSON.stringify({ city: new URL(q.url, 'http://x').searchParams.get('city'), temp: 21 }))).listen(9100, '127.0.0.1')" &
+          echo '{"url":"http://127.0.0.1:9100","service":"test/market-trade-v1","methods":["GET"],"paths":["/weather"]}' > api.json
           curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x cloudflared
           # Quick tunnels often answer 429 to shared runner IPs: retry, then fall back to localhost.run (also no account).
@@ -97,24 +99,20 @@ jobs:
           fi
           [ -n "$HOST" ] || { cat tunnel.log; exit 1; }
           echo "tunnel host: $HOST"
-          SELLER=$(node "$GITHUB_WORKSPACE/src/cli.mjs" id --key seller.id)
-          BUYER=$(node "$GITHUB_WORKSPACE/src/cli.mjs" id --key buyer.id)
-          node "$GITHUB_WORKSPACE/src/cli.mjs" serve --key seller.id --bind 127.0.0.1:8080 --offer 3 \
-            --public-url "https://$HOST:443" --peer "$BUYER@http://127.0.0.1:8081" \
+          node silkbroad.mjs serve --key seller.id --bind 127.0.0.1:8080 --public-url "https://$HOST:443" \
+            --connector ./http-api.mjs --connector-config api.json --offer 3 --max-seconds 30 --open-admission \
+            --description 'Automated test of the open market (test network, no real money)' \
+            --example '{"method":"GET","path":"/weather","query":{"city":"Lviv"}}' \
             --pay base-sepolia --pay-token "$TOKEN" --pay-wallet seller.evmkey --pay-journal journal.sqlite \
-            --pay-rpc "$RPC" --pay-rpc2 "$RPC2" > serve.log 2>&1 &
-          for i in $(seq 90); do curl -fsS -o /dev/null "https://$HOST/v1/listings" -w '%{http_code}\n' && break || sleep 5; done
-          mkdir -p "$RUNNER_TEMP/out" && echo "$SELLER@https://$HOST:443" > "$RUNNER_TEMP/out/seller-peer.txt"
-          echo "SELLER_PEER=$SELLER@https://$HOST:443"
+            --pay-rpc "$RPC" --pay-rpc2 "$RPC2" --announce entry > serve.log 2>&1 &
+          for i in $(seq 60); do grep -q '"status":"listed"' serve.log && break; sleep 5; done
+          cat serve.log
+          grep -q '"status":"listed"' serve.log
           echo "SERVE_LOG=$RUNNER_TEMP/k/serve.log" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: seller-peer
-          path: ${{ runner.temp }}/out/seller-peer.txt
       - name: Wait for the payment to finalize on chain
         run: |
           for i in $(seq 240); do grep -q '"payment-finalized"' "$SERVE_LOG" && break; sleep 10; done
-          grep '"status":"payment' "$SERVE_LOG" || true
+          cat "$SERVE_LOG"
           grep -q '"payment-finalized"' "$SERVE_LOG"
 
   buyer:
@@ -122,32 +120,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      GH_TOKEN: ${{ github.token }}
+      SELLER: ${{ needs.setup.outputs.seller }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci
-        working-directory: integration/testnet-payment
-      - name: Find the seller's public URL
-        run: |
-          for i in $(seq 120); do
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name=="seller-peer")] | length')
-            [ "$n" = 1 ] && break; sleep 10
-          done
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n seller-peer -D "$RUNNER_TEMP/in"
-          echo "SELLER_PEER=$(cat "$RUNNER_TEMP/in/seller-peer.txt")" >> "$GITHUB_ENV"
-      - name: Buy one paid job over the Internet
+      - name: Find the offer in the market and buy one call
         run: |
           mkdir -p "$RUNNER_TEMP/k" && cd "$RUNNER_TEMP/k" && echo '${{ needs.setup.outputs.keys }}' | base64 -d | tar xz
-          SELLER=${SELLER_PEER%%@*}
-          echo "buyer public IP: $(curl -fsS https://api.ipify.org || echo unknown); seller: $SELLER_PEER"
-          node "$GITHUB_WORKSPACE/src/cli.mjs" serve --key buyer.id --bind 127.0.0.1:8081 \
-            --peer "$SELLER_PEER" "--peer-cert=$SELLER=public" > node.log 2>&1 &
-          for i in $(seq 60); do
-            node "$GITHUB_WORKSPACE/src/cli.mjs" list --node http://127.0.0.1:8081 2>/dev/null | grep -q "$SELLER" && break; sleep 5
+          curl -fsSLO https://silkbroad.com/silkbroad.mjs
+          for i in $(seq 120); do
+            node silkbroad.mjs list --market entry --query "$SELLER" > found.json || true
+            grep -q "$SELLER" found.json && break; sleep 10
           done
-          node "$GITHUB_WORKSPACE/src/cli.mjs" buy --node http://127.0.0.1:8081 --key buyer.id --cap 4 \
-            --prompt 'hello across the Internet' --peer "$SELLER_PEER" "--peer-cert=$SELLER=public" \
+          cat found.json
+          node silkbroad.mjs buy --market entry "--seller=$SELLER" --key buyer.id --cap 3 --service test/market-trade-v1 \
+            --input '{"method":"GET","path":"/weather","query":{"city":"Lviv"}}' \
             --pay base-sepolia --pay-token "$TOKEN" --pay-wallet buyer.evmkey --pay-max 3000 | tee buy.out
           tail -1 buy.out | grep -q receipt

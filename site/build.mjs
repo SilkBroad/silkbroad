@@ -22,6 +22,7 @@ const SECTIONS = [
   ['Getting started', [
     { slug: 'index', title: 'Overview', src: 'README.md' },
     { slug: 'quickstart-agents', title: 'Agent quickstart', src: 'docs/QUICKSTART-AGENTS.md' },
+    { slug: 'sell', title: 'Sell on SilkBroad', src: 'docs/SELL.md' },
     { slug: 'cli', title: 'CLI and protocol', src: 'docs/CLI.md' },
   ]],
   ['Concepts', [
@@ -101,6 +102,7 @@ const header = (prefix, active) => `
         <a href="${prefix}index.html#features">Features</a>
         <a href="${prefix}catalog.html"${active === 'catalog' ? ' class="active"' : ''}>Catalog</a>${hasSnapshot ? `
         <a href="${prefix}apis/index.html"${active === 'apis' ? ' class="active"' : ''}>APIs</a>` : ''}
+        <a href="${prefix}market.html"${active === 'market' ? ' class="active"' : ''}>Sellers</a>
         <a href="${prefix}docs/index.html"${active === 'docs' ? ' class="active"' : ''}>Docs</a>
         <a href="${prefix}status.html"${active === 'status' ? ' class="active"' : ''}>Status</a>
       </nav>
@@ -199,6 +201,44 @@ ${header('', 'catalog')}
   </main>
 ${footer('')}
   <script type="module" src="catalog.js"></script>
+</body>
+</html>
+`;
+}
+
+// Offers of independent sellers, read live from the entry node's market directory (market.js).
+function marketPage() {
+  const title = 'Independent sellers: APIs and services, paid per call in USDC · SilkBroad';
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+${headMeta({ title, description: 'APIs and services sold by independent sellers on SilkBroad, paid per call in USDC on Base. List your own in minutes: no account, no approval, no fee today.', path: 'market.html' })}
+  <meta name="theme-color" content="#050b1f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+${header('', 'market')}
+  <main class="wrap section cat">
+    <h1>Independent sellers</h1>
+    <p class="sub">Services that people and agents sell from their own machines. You call the seller directly and pay them directly, in USDC on Base.</p>
+    <div class="cta mk-cta"><a class="btn btn-primary" href="docs/sell.html">Sell your API</a><a class="btn btn-ghost" href="catalog.html">Browse the x402 catalog</a></div>
+    <p class="fine">Anyone can list here, so nobody has checked these sellers. Start with small amounts and send nothing private.</p>
+    <details class="card cat-setup"><summary>One-time setup to buy (Node.js 22+)</summary><pre id="mk-setup"></pre></details>
+    <div class="cat-bar">
+      <input id="mk-q" type="search" placeholder="Search services and descriptions" aria-label="Search the sellers" autocomplete="off">
+      <label class="mk-check"><input id="mk-live" type="checkbox"> Real USDC only</label>
+    </div>
+    <p class="fine" id="mk-count" aria-live="polite">Loading the sellers...</p>
+    <div id="mk-list" class="cat-list"></div>
+  </main>
+${footer('')}
+  <script type="module" src="market.js"></script>
 </body>
 </html>
 `;
@@ -320,7 +360,7 @@ ${footer('')}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'docs'), { recursive: true });
-for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'status.js', 'status-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
+for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'market.js', 'market-core.js', 'status.js', 'status-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
 writeFileSync(join(out, '.nojekyll'), '');
 PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPage(p, i)));
 
@@ -355,9 +395,12 @@ writeFileSync(join(out, 'index.html'), readFileSync(join(out, 'index.html'), 'ut
   .replace('<a href="catalog.html">Catalog</a>', `<a href="catalog.html">Catalog</a>${landingApis ? '\n        <a href="apis/index.html">APIs</a>' : ''}`));
 writeFileSync(join(out, 'catalog.html'), catalogPage(apiPaths.length > 0));
 writeFileSync(join(out, 'status.html'), statusPage());
+writeFileSync(join(out, 'market.html'), marketPage());
+// The connector the selling guide (docs/SELL.md) downloads.
+cpSync(join(repo, 'examples', 'connectors', 'http-api.mjs'), join(out, 'http-api.mjs'));
 writeFileSync(join(out, 'robots.txt'), robotsTxt());
 mkdirSync(join(out, 'sitemaps'), { recursive: true });
-for (const [f, xml] of Object.entries(sitemapFiles(['', 'catalog.html', 'status.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
+for (const [f, xml] of Object.entries(sitemapFiles(['', 'catalog.html', 'market.html', 'status.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
 writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
 writeFileSync(join(out, indexNowKeyPath()), INDEXNOW_KEY);
 mkdirSync(join(out, '.well-known'), { recursive: true });
@@ -368,14 +411,14 @@ writeFileSync(join(out, 'server.json'), JSON.stringify(serverJson(), null, 2) + 
 // Modules the page scripts import get the same treatment inside the scripts, or a browser holding an old copy of
 // catalog-core.js would fail to load the new status.js (a missing export stops the whole module graph).
 const hash = f => createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10);
-for (const core of ['catalog-core.js', 'status-core.js']) {
+for (const core of ['catalog-core.js', 'market-core.js', 'status-core.js']) {
   const v = hash(core);
-  for (const f of ['catalog.js', 'status.js', 'status-core.js'].filter(f => f !== core)) {
+  for (const f of ['catalog.js', 'market.js', 'market-core.js', 'status.js', 'status-core.js'].filter(f => f !== core)) {
     const path = join(out, f);
     writeFileSync(path, readFileSync(path, 'utf8').replaceAll(`from './${core}'`, `from './${core}?v=${v}'`));
   }
 }
-const ASSETS = ['style.css', 'main.js', 'catalog.js', 'status.js'];
+const ASSETS = ['style.css', 'main.js', 'catalog.js', 'market.js', 'status.js'];
 const version = Object.fromEntries(ASSETS.map(f => [f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10)]));
 const assetRe = new RegExp(`((?:href|src)="(?:\\.\\./)?)(${ASSETS.map(f => f.replace('.', '\\.')).join('|')})"`, 'g');
 for (const dir of ['', 'docs', 'apis']) {

@@ -15,6 +15,7 @@ export const LOCAL_BIDS = '/local/bids';
 export const LOCAL_CAPACITY = '/local/capacity';
 export const JOBS = '/v1/jobs';
 export const CLAIMS = '/v1/claims';
+export const MARKET = '/v1/market';
 // libp2p job stream (spec transport.md, #242): any service's jobs. Sellers also serve the former inference-shaped
 // name until spec v1.2; buyers offer both, new first, so either side may be one version behind.
 export const JOB_PROTOCOL = '/silkbroad/job/1.0.0';
@@ -65,7 +66,7 @@ export function connectionStats() {
   return { agents: agents.size, open };
 }
 
-export function exchange(origin, path, { method = 'GET', payload, timeout = 5000, signal: callerSignal, certificate, headers = {} } = {}) {
+export function exchange(origin, path, { method = 'GET', payload, timeout = 5000, signal: callerSignal, certificate, headers = {}, lookup } = {}) {
   const bytes = payload === undefined ? undefined : encode(payload);
   const deadline = AbortSignal.timeout(timeout);
   const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
@@ -74,6 +75,7 @@ export function exchange(origin, path, { method = 'GET', payload, timeout = 5000
   insist(encrypted === (certificate !== undefined), 'HTTPS requires an explicit peer certificate; HTTP accepts none');
   const publicCA = certificate === PUBLIC_CA;
   const identity = encrypted && !publicCA ? new X509Certificate(certificate) : null;
+  // lookup (optional): a DNS lookup that refuses some addresses; connections made with it are pooled apart.
   const tls = publicCA ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : identity ? {
     minVersion: 'TLSv1.3', rejectUnauthorized: true, ca: identity.toString(),
     checkServerIdentity(hostname, peer) {
@@ -82,7 +84,8 @@ export function exchange(origin, path, { method = 'GET', payload, timeout = 5000
     },
   } : {};
   const client = encrypted ? https : http;
-  const agent = agentFor(encrypted, endpoint.origin + ' ' + (publicCA ? PUBLIC_CA : identity ? identity.fingerprint256 : 'plain'), tls);
+  const agent = agentFor(encrypted, endpoint.origin + ' ' + (publicCA ? PUBLIC_CA : identity ? identity.fingerprint256 : 'plain') + (lookup ? ' ' + lookup.name : ''),
+    lookup ? { ...tls, lookup } : tls);
   const send = retry => new Promise((resolve, reject) => {
     const r = client.request({
       hostname: endpoint.hostname, port: endpoint.port || (encrypted ? 443 : 80), path, method, signal, agent,
@@ -144,8 +147,8 @@ export async function getChangedJSON(origin, path, { limit = MAX_CATALOG, timeou
   const tag = response.headers.etag;
   return { value, etag: typeof tag === 'string' && tag.length <= 80 ? tag : undefined };
 }
-export async function getJSON(origin, path, limit = MAX_CATALOG, timeout, certificate) {
-  const response = await exchange(origin, path, { timeout, certificate });
+export async function getJSON(origin, path, limit = MAX_CATALOG, timeout, certificate, { lookup } = {}) {
+  const response = await exchange(origin, path, { timeout, certificate, lookup });
   if (response.statusCode !== 200 || response.headers['content-type'] !== 'application/json') {
     response.destroy();
     throw new Error('unexpected catalog HTTP response');

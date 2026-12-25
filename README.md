@@ -46,8 +46,8 @@ Status: early. The entry node sells on Base mainnet; most other features are tes
 - **Selling**: mock, Ollama, llama.cpp, any OpenAI-compatible API (priced with `--upstream-cost` and `--margin` if you like), or jobs bought from another seller.
 - **Two operators over the Internet**: a buyer and seller on separate hosts traded one paid job through a public
   tunnel. Home sellers can also be reached behind NAT over libp2p (`--peer-transport`).
-- **Payment**: each job can carry an EIP-3009 authorization in the SilkBroad test token on Base Sepolia; the seller
-  submits it after delivery and records it once finalized
+- **Open market**: anyone can [list an offer](docs/SELL.md) on [silkbroad.com/market.html](https://silkbroad.com/market.html); buyers pay the seller directly.
+- **Payment**: each job can carry an EIP-3009 authorization; the seller submits it after delivery and records it once final
   ([tx](https://sepolia.basescan.org/tx/0x480f2227e643c625261fca0d7b65cf6a0c052e6d24516a2212c0d65112c1d067)).
 - **Trust tools**: signed reports filtered client-side, optional independent verifier verdicts, listing referrals.
 
@@ -87,7 +87,7 @@ Messages are canonical JSON signed with Ed25519. Details: [CLI and protocol refe
 
 ## Documentation
 
-- [Agent quickstart](docs/QUICKSTART-AGENTS.md)
+- [Agent quickstart](docs/QUICKSTART-AGENTS.md), [sell on SilkBroad](docs/SELL.md)
 - [CLI and protocol reference](docs/CLI.md): manual peers, Ollama, reports, batches, verifiers, wire profile
 - [Architecture](docs/ARCHITECTURE.md)
 - [Where a seller gets supply](docs/SUPPLY.md), [referrals](docs/REFERRALS.md), [non-inference services](docs/NON-INFERENCE.md),

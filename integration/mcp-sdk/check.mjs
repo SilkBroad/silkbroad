@@ -13,7 +13,7 @@ test('MCP SDK client lists SilkBroad tools and completes buy_inference over stdi
     await client.connect(new StdioClientTransport({ ...mcpCommand(n, 4), stderr: 'inherit' }));
     try {
       const { tools } = await client.listTools();
-      assert.deepEqual(tools.map(t => t.name).sort(), ['buy_inference', 'buy_service', 'get_budget', 'get_receipt', 'list_bids', 'list_offers', 'post_bid', 'report_seller', 'search_x402']);
+      assert.deepEqual(tools.map(t => t.name).sort(), ['buy_inference', 'buy_service', 'get_budget', 'get_receipt', 'list_bids', 'list_offers', 'post_bid', 'report_seller', 'search_market', 'search_x402']);
       const offers = await client.callTool({ name: 'list_offers', arguments: {} });
       assert.equal(offers.structuredContent.offers[0].model, 'mock-echo');
       const bought = await client.callTool({ name: 'buy_inference', arguments: { prompt: 'Hello from MCP' } });

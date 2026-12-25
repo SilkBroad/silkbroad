@@ -11,7 +11,7 @@ export const SOURCE_FILES = Object.freeze([
   'docs/PILOT-BUNDLE.md', 'docs/LOCAL-TLS.md', 'package.json',
   'scripts/demo.mjs', 'support/local-demo.mjs',
   'src/agent.mjs', 'src/buyer.mjs', 'src/cli.mjs', 'src/connector-process.mjs', 'src/connectors.mjs', 'src/digest-service.mjs', 'src/earnings.mjs', 'src/entry-nodes.mjs', 'src/grants.mjs',
-  'src/inference.mjs', 'src/limits.mjs', 'src/metering.mjs', 'src/mcp.mjs', 'src/claims.mjs', 'src/moderation.mjs', 'src/node.mjs',
+  'src/inference.mjs', 'src/limits.mjs', 'src/market.mjs', 'src/metering.mjs', 'src/mcp.mjs', 'src/claims.mjs', 'src/moderation.mjs', 'src/node.mjs',
   'src/upstream-pricing.mjs', 'src/passes.mjs', 'src/protocol.mjs', 'src/quote-acceptance.mjs', 'src/quotes.mjs', 'src/referrals.mjs', 'src/services.mjs',
   'src/peer-source.mjs', 'src/review-service.mjs', 'src/simulation.mjs', 'src/spend-limits.mjs', 'src/transport.mjs', 'src/verification.mjs', 'src/x402-catalog.mjs',
 ].sort());
