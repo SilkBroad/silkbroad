@@ -133,6 +133,7 @@ test('the landing page section links every category hub, biggest first', () => {
 test('buyers are shown where known, and the home page leads with the most used API of each category', () => {
   const used = { ...catalog, entries: [
     { id: id(20), service: 's', price: 6, method: 'GET', description: 'Health check ping for the hospital', buyers: 900 },
+    { id: id(25), service: 's', price: 2, method: 'GET', description: 'Weather gateway health probe for x402 settlement checks', buyers: 1500 },
     { id: id(21), service: 's', price: 6, method: 'GET', description: 'Weather <i>forecast</i> by city name', buyers: 1200 },
     { id: id(22), service: 's', price: 2, method: 'GET', description: 'Weather forecast by coordinates', buyers: 50 },
     { id: id(23), service: 's', price: 2, method: 'GET', description: 'Translate any text', buyers: 4 },

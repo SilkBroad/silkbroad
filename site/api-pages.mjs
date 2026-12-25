@@ -150,7 +150,7 @@ ${list}
 // The most used API of each category, for the home page: only ones with a page, enough buyers and a real job (not a
 // payment test). At most POPULAR, in catalog order.
 const POPULAR = 12, MIN_BUYERS = 5;
-const PAYMENT_TEST = /\b(ping|health[- ]check|payment[- ]path|payment integration|execution fee)\b/i;
+const PAYMENT_TEST = /\b(ping|health[- ](check|probe)|payment[- ]path|payment integration|settlement checks?|execution fee)\b/i;
 export function popular(cats, entries, only) {
   const place = new Map(entries.map((e, i) => [e.id, i]));
   return cats.filter(c => c.slug !== 'other')
