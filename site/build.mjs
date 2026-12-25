@@ -7,8 +7,10 @@ import { readdirSync } from 'node:fs';
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
-import { apiSite, landingCategories } from './api-pages.mjs';
+import { apiSite, indexable, landingCategories } from './api-pages.mjs';
 import { INDEXNOW_KEY, SITE_ORIGIN, headMeta, indexNowKeyPath, plainSummary, llmsTxt, mcpRegistryAuth, robotsTxt, sitemapFiles } from './discovery.mjs';
+import { inferenceMarket } from './inference-core.mjs';
+import { buyPage, landingInference, sellPage } from './inference-pages.mjs';
 import { REMOTE_MCP_ADD, REMOTE_MCP_URL, serverJson } from './catalog-core.js';
 import { summarizeCatalog } from './status-core.js';
 
@@ -98,8 +100,8 @@ const header = (prefix, active) => `
         <img src="${prefix}favicon.svg" alt="" width="30" height="30"><span>SilkBroad</span>
       </a>
       <nav class="nav-links" aria-label="Main">
-        <a href="${prefix}index.html#how">How it works</a>
-        <a href="${prefix}index.html#features">Features</a>
+        <a href="${prefix}buy-inference.html"${active === 'buy' ? ' class="active"' : ''}>Buy inference</a>
+        <a href="${prefix}sell-inference.html"${active === 'sell' ? ' class="active"' : ''}>Sell inference</a>
         <a href="${prefix}catalog.html"${active === 'catalog' ? ' class="active"' : ''}>Catalog</a>${hasSnapshot ? `
         <a href="${prefix}apis/index.html"${active === 'apis' ? ' class="active"' : ''}>APIs</a>` : ''}
         <a href="${prefix}market.html"${active === 'market' ? ' class="active"' : ''}>Sellers</a>
@@ -360,17 +362,19 @@ ${footer('')}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'docs'), { recursive: true });
-for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'market.js', 'market-core.js', 'status.js', 'status-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
+for (const f of ['index.html', 'style.css', 'main.js', 'catalog.js', 'catalog-core.js', 'market.js', 'market-core.js', 'inference.js', 'status.js', 'status-core.js', 'favicon.svg']) cpSync(join(here, f), join(out, f));
 writeFileSync(join(out, '.nojekyll'), '');
 PAGES.forEach((p, i) => writeFileSync(join(out, 'docs', `${p.slug}.html`), docPage(p, i)));
 
 const apiPaths = [];
 let landingApis = '';
+let inference = { market: null, catalog: null, only: null };
 if (hasSnapshot) {
   const catalog = JSON.parse(readFileSync(snapshot, 'utf8'));
   const chrome = { header: header('../', 'apis'), footer: footer('../'), origin: SITE_ORIGIN };
   const { files, cats, entries, top } = apiSite(catalog, chrome);
   landingApis = landingCategories(cats, catalog, top);
+  inference = { market: inferenceMarket(entries), catalog, only: indexable(entries) };
   writeFileSync(join(out, 'status-snapshot.json'), JSON.stringify(summarizeCatalog({ ...catalog, entries })));
   mkdirSync(join(out, 'apis'), { recursive: true });
   mkdirSync(join(out, 'api'), { recursive: true });
@@ -391,16 +395,19 @@ if (hasSnapshot) {
 }
 // The landing page links every category hub in plain HTML, so crawlers reach them from the home page too.
 writeFileSync(join(out, 'index.html'), readFileSync(join(out, 'index.html'), 'utf8')
-  .replace('<!-- api-categories -->', landingApis)
+  .replace('<!-- inference-market -->', () => landingInference(inference))
+  .replace('<!-- api-categories -->', () => landingApis)
   .replace('<a href="catalog.html">Catalog</a>', `<a href="catalog.html">Catalog</a>${landingApis ? '\n        <a href="apis/index.html">APIs</a>' : ''}`));
 writeFileSync(join(out, 'catalog.html'), catalogPage(apiPaths.length > 0));
 writeFileSync(join(out, 'status.html'), statusPage());
 writeFileSync(join(out, 'market.html'), marketPage());
+writeFileSync(join(out, 'buy-inference.html'), buyPage({ ...inference, chrome: { header: header('', 'buy'), footer: footer('') } }));
+writeFileSync(join(out, 'sell-inference.html'), sellPage({ ...inference, chrome: { header: header('', 'sell'), footer: footer('') } }));
 // The connector the selling guide (docs/SELL.md) downloads.
 cpSync(join(repo, 'examples', 'connectors', 'http-api.mjs'), join(out, 'http-api.mjs'));
 writeFileSync(join(out, 'robots.txt'), robotsTxt());
 mkdirSync(join(out, 'sitemaps'), { recursive: true });
-for (const [f, xml] of Object.entries(sitemapFiles(['', 'catalog.html', 'market.html', 'status.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
+for (const [f, xml] of Object.entries(sitemapFiles(['', 'buy-inference.html', 'sell-inference.html', 'catalog.html', 'market.html', 'status.html', ...PAGES.map(p => `docs/${p.slug}.html`), ...apiPaths]))) writeFileSync(join(out, f), xml);
 writeFileSync(join(out, 'llms.txt'), llmsTxt(PAGES));
 writeFileSync(join(out, indexNowKeyPath()), INDEXNOW_KEY);
 mkdirSync(join(out, '.well-known'), { recursive: true });
@@ -413,12 +420,12 @@ writeFileSync(join(out, 'server.json'), JSON.stringify(serverJson(), null, 2) + 
 const hash = f => createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10);
 for (const core of ['catalog-core.js', 'market-core.js', 'status-core.js']) {
   const v = hash(core);
-  for (const f of ['catalog.js', 'market.js', 'market-core.js', 'status.js', 'status-core.js'].filter(f => f !== core)) {
+  for (const f of ['catalog.js', 'market.js', 'market-core.js', 'inference.js', 'status.js', 'status-core.js'].filter(f => f !== core)) {
     const path = join(out, f);
     writeFileSync(path, readFileSync(path, 'utf8').replaceAll(`from './${core}'`, `from './${core}?v=${v}'`));
   }
 }
-const ASSETS = ['style.css', 'main.js', 'catalog.js', 'market.js', 'status.js'];
+const ASSETS = ['style.css', 'main.js', 'catalog.js', 'market.js', 'inference.js', 'status.js'];
 const version = Object.fromEntries(ASSETS.map(f => [f, createHash('sha256').update(readFileSync(join(out, f))).digest('hex').slice(0, 10)]));
 const assetRe = new RegExp(`((?:href|src)="(?:\\.\\./)?)(${ASSETS.map(f => f.replace('.', '\\.')).join('|')})"`, 'g');
 for (const dir of ['', 'docs', 'apis']) {

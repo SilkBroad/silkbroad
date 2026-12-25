@@ -65,6 +65,7 @@ jobs:
           curl -fsS http://127.0.0.1:8080/site/ | grep -q SilkBroad
           curl -fsS http://127.0.0.1:8080/site/docs/index.html | grep -q SilkBroad
           curl -fsS http://127.0.0.1:8080/status.html | grep -q 'Network status'
+          for page in buy sell; do curl -fsS "http://127.0.0.1:8080/$page-inference.html" | grep -q 'inference.js?v='; done
           curl -fsS http://127.0.0.1:8080/status.html | grep -q 'style.css?v='
           curl -fsSI http://127.0.0.1:8080/style.css | grep -qi 'cache-control: public, max-age=300'
           curl -fsSI http://127.0.0.1:8080/site/status.js | grep -qi 'cache-control: public, max-age=300'

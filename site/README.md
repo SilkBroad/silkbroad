@@ -28,3 +28,7 @@ repository is public. Pages must be set to "GitHub Actions" as its source in the
 Until then the site can run on any cluster: `site/Dockerfile` (nginx, port 8080, serves at `/` and `/site/`) is
 published by the same workflow as `ghcr.io/silkbroad/silkbroad-site` on every push to `main`, and Flux rolls it out
 behind a tunnel at a path such as https://node.example.com/site/.
+
+`buy-inference.html` and `sell-inference.html` count the AI inference endpoints in the catalog snapshot at build time:
+`inference-core.mjs` reads kind and model family from each listing, `inference-pages.mjs` renders, `inference.js` filters
+the table and loads live offers of independent sellers.
