@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES, categorize, itemName, search } from '../site/catalog-core.js';
-import { PER_PAGE, apiSite, catalogEntries, categoryPageHtml, categoryPages, indexPageHtml, indexable, itemPageHtml, landingCategories, related }
+import { PER_PAGE, apiSite, catalogEntries, categoryPageHtml, categoryPages, indexPageHtml, indexable, itemPageHtml, landingCategories, popular, related }
   from '../site/api-pages.mjs';
 
 const id = n => n.toString(16).padStart(16, '0');
@@ -33,14 +33,14 @@ test('every entry gets exactly one category, by the most matching words', () => 
 
 test('catalog search filters by category', () => {
   const entries = catalogEntries(catalog);
-  assert.deepEqual(search(entries, { category: 'weather' }).map(e => e.id), [id(2), id(1), id(6)]);
+  assert.deepEqual(search(entries, { category: 'weather' }).map(e => e.id), [id(1), id(2), id(6)]);
   assert.deepEqual(search(catalog.entries, { q: 'forecast', category: 'geo-maps' }), []);
 });
 
-test('entries are sorted cheapest first; ids that cannot be file names are dropped', () => {
+test('entries keep the catalog order (most demanded first); ids that cannot be file names are dropped', () => {
   const entries = catalogEntries(catalog);
   assert.ok(!entries.some(e => e.id === '../evil'));
-  assert.deepEqual(entries.map(e => e.price), [2, 2, 2, 3, 5, 5]);
+  assert.deepEqual(entries.map(e => e.price), [5, 2, 2, 2, 3, 5]);
   assert.deepEqual(catalogEntries({}), []);
 });
 
@@ -128,6 +128,27 @@ test('the landing page section links every category hub, biggest first', () => {
   assert.equal(links[0], 'weather', 'largest category first');
   assert.match(html, /6 pay-per-call APIs/);
   assert.equal(landingCategories([], catalog), '');
+});
+
+test('buyers are shown where known, and the home page leads with the most used API of each category', () => {
+  const used = { ...catalog, entries: [
+    { id: id(20), service: 's', price: 6, method: 'GET', description: 'Health check ping for the hospital', buyers: 900 },
+    { id: id(21), service: 's', price: 6, method: 'GET', description: 'Weather <i>forecast</i> by city name', buyers: 1200 },
+    { id: id(22), service: 's', price: 2, method: 'GET', description: 'Weather forecast by coordinates', buyers: 50 },
+    { id: id(23), service: 's', price: 2, method: 'GET', description: 'Translate any text', buyers: 4 },
+    { id: id(24), service: 's', price: 2, method: 'GET', description: 'Geocode an address' },
+  ] };
+  const { files, cats, entries, top } = apiSite(used, chrome);
+  assert.deepEqual(top.map(e => e.id), [id(21)], 'no payment tests, few buyers or second picks of a category');
+  assert.deepEqual(popular(cats, entries, new Set()), [], 'only entries that have a page');
+  const html = landingCategories(cats, used, top);
+  assert.match(html, /What agents already pay for/);
+  assert.ok(html.includes(`href="api/${id(21)}.html"`) && html.includes('$0.006 a call, 1,200 buyers in 30 days') && !html.includes('<i>'));
+  assert.ok(!landingCategories(cats, used).includes('What agents already pay for'));
+  const page = path => files.find(f => f.path === path).html;
+  assert.ok(page('apis/weather.html').includes('1,200 buyers in 30 days') && page('apis/weather.html').includes('from $0.002 a call'));
+  assert.ok(page(`api/${id(21)}.html`).includes('1,200 buyers in 30 days at the original API'));
+  assert.ok(!page(`api/${id(24)}.html`).includes('buyers in 30 days'));
 });
 
 test('the landing page has a slot for the category section', async () => {

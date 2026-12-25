@@ -4,7 +4,7 @@
 //   /apis/index.html            every category with its count
 //   /apis/<category>[-N].html   one category, PER_PAGE entries a page, each linking to its own page
 //   /api/<id>.html              one page per catalog entry: what it does, price, example input, buy command
-import { CATEGORIES, ITEM_ID, PLAIN_REFUND, buyCommand, categorize, itemName, itemPath, plainCall, usd, x402Snippet } from './catalog-core.js';
+import { BUYERS_MEANING, CATEGORIES, ITEM_ID, PLAIN_REFUND, buyCommand, buyersNote, categorize, itemName, itemPath, plainCall, usd, x402Snippet } from './catalog-core.js';
 
 export const PER_PAGE = 100;
 const RELATED = 8;
@@ -14,12 +14,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const ldJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 const n = x => x.toLocaleString('en-US');
 
-// Valid entries, cheapest first, each with its category. Entries need a 16-hex id (it becomes a file name).
+// Valid entries in catalog order (the connector lists the most demanded first), each with its category. Entries need a 16-hex id (it becomes a file name).
 export function catalogEntries(catalog) {
   return (Array.isArray(catalog?.entries) ? catalog.entries : [])
     .filter(e => e && typeof e.id === 'string' && ITEM_ID.test(e.id) && typeof e.service === 'string'
       && Number.isFinite(e.price))
-    .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))
     .map(e => ({ ...e, category: categorize(e) }));
 }
 
@@ -37,7 +36,7 @@ export function indexable(entries) {
   return out;
 }
 
-// Category -> its entries (cheapest first) split into pages. Empty categories are dropped.
+// Category -> its entries (catalog order) split into pages. Empty categories are dropped.
 export function categoryPages(entries, { perPage = PER_PAGE } = {}) {
   return CATEGORIES.map(c => {
     const all = entries.filter(e => e.category === c.slug);
@@ -90,7 +89,7 @@ const breadcrumbLd = (origin, items) => ({
 // A compact card linking to the entry's own page (pages one folder deep: /apis/ and /api/).
 // Entries without a page of their own (see indexable) link to the live catalog search for their id.
 const itemCard = (e, apc, only) => `    <article class="card cat-item">
-      <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}<a href="../${!only || only.has(e.id) ? itemPath(e) : `catalog.html?q=${e.id}`}">${esc(itemName(e))}</a></div>
+      <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}${buyersNote(e) ? `<span class="cat-method">${buyersNote(e)}</span>` : ''}<a href="../${!only || only.has(e.id) ? itemPath(e) : `catalog.html?q=${e.id}`}">${esc(itemName(e))}</a></div>
       ${e.description ? `<p>${esc(e.description)}</p>` : ''}
     </article>`;
 
@@ -105,13 +104,14 @@ const pager = (cat, page) => {
 export function categoryPageHtml(cat, page, catalog, { header, footer, origin, only }) {
   const apc = catalog.atomsPerCredit ?? 1000;
   const entries = cat.pages[page - 1];
-  const cheapest = cat.pages[0][0] ? usd(cat.pages[0][0].price, apc) : '';
+  const cheapest = usd(cat.pages.flat().reduce((min, e) => Math.min(min, e.price), Infinity), apc);
   const lower = cat.title.toLowerCase();
   const pageNote = cat.pages.length > 1 ? ` (page ${page} of ${cat.pages.length})` : '';
   const body = `    <p class="fine"><a href="index.html">All API categories</a></p>
     <h1>${esc(cat.title)} APIs, pay per call${pageNote}</h1>
-    <p class="sub">${n(cat.total)} ${esc(lower)} endpoints from the public x402 directories, resold on the SilkBroad network${cheapest ? ` from ${cheapest} a call` : ''}.
+    <p class="sub">${n(cat.total)} ${esc(lower)} endpoints from the public x402 directories, resold on the SilkBroad network from ${cheapest} a call.
       No account and no API key: pay each call in USDC on Base. The seller pays the upstream only after your payment settles, and a failed call is refunded.</p>
+    <p class="fine">Most used first. ${BUYERS_MEANING}</p>
     <p class="fine">Each entry has its own page with the example input and the buy command. AI agents: search all of them with the remote MCP server <code>https://silkbroad.com/mcp</code>. ${snapshotNote(catalog)}</p>
 ${pager(cat, page)}
     <div class="cat-list">
@@ -147,8 +147,19 @@ ${list}
   });
 }
 
+// The most used API of each category, for the home page: only ones with a page, enough buyers and a real job (not a
+// payment test). At most POPULAR, in catalog order.
+const POPULAR = 12, MIN_BUYERS = 5;
+const PAYMENT_TEST = /\b(ping|health[- ]check|payment[- ]path|payment integration|execution fee)\b/i;
+export function popular(cats, entries, only) {
+  const place = new Map(entries.map((e, i) => [e.id, i]));
+  return cats.filter(c => c.slug !== 'other')
+    .map(c => c.pages.flat().find(e => e.buyers >= MIN_BUYERS && only.has(e.id) && !PAYMENT_TEST.test(e.description)))
+    .filter(Boolean).sort((a, b) => place.get(a.id) - place.get(b.id)).slice(0, POPULAR);
+}
+
 // Landing page section: every category hub with its count, as plain links (pages at the site root).
-export function landingCategories(cats, catalog) {
+export function landingCategories(cats, catalog, top = []) {
   if (!cats.length) return '';
   const count = Number.isFinite(catalog.count) ? catalog.count : cats.reduce((s, c) => s + c.total, 0);
   const list = [...cats].sort((a, b) => b.total - a.total)
@@ -157,7 +168,13 @@ export function landingCategories(cats, catalog) {
       <div class="wrap">
         <p class="eyebrow">On sale now</p>
         <h2>${n(count)} pay-per-call APIs, by category.</h2>
-        <p class="sub">Every paid API the public x402 directories list, resold on the SilkBroad network. No account, no API key: each call is paid in USDC on Base.</p>
+        <p class="sub">Every paid API the public x402 directories list, resold on the SilkBroad network. No account, no API key: each call is paid in USDC on Base.</p>${top.length ? `
+        <h3>What agents already pay for</h3>
+        <ul class="cat-related">
+${top.map(e => `          <li><a href="${itemPath(e)}">${esc(itemName(e))}</a> <span class="fine">${usd(e.price, catalog.atomsPerCredit ?? 1000)} a call, ${buyersNote(e)}</span></li>`).join('\n')}
+        </ul>
+        <p class="fine">${BUYERS_MEANING}</p>
+        <h3>All categories</h3>` : ''}
         <ul class="cat-topics">
 ${list}
         </ul>
@@ -198,7 +215,8 @@ export function itemPageHtml(entry, cat, catalog, { header, footer, origin, only
     <div class="card cat-item">
       <dl class="cat-facts">
         <dt>Price</dt><dd><b class="cat-price">${price}</b> a call, in USDC on Base</dd>
-        <dt>Category</dt><dd><a href="../${categoryPath(cat.slug)}">${esc(cat.title)}</a></dd>${entry.method ? `
+        <dt>Category</dt><dd><a href="../${categoryPath(cat.slug)}">${esc(cat.title)}</a></dd>${buyersNote(entry) ? `
+        <dt>Used by</dt><dd>${buyersNote(entry)} at the original API</dd>` : ''}${entry.method ? `
         <dt>Upstream method</dt><dd>${esc(entry.method)}</dd>` : ''}
         <dt>SilkBroad service</dt><dd><code>${esc(entry.service)}</code></dd>
         <dt>Catalog id</dt><dd><code>${esc(entry.id)}</code></dd>
@@ -254,5 +272,5 @@ export function apiSite(catalog, chrome) {
       if (only.has(e.id)) files.push({ path: itemPath(e), html: itemPageHtml(e, c, catalog, opts), item: true });
     }
   }
-  return { files, cats, entries };
+  return { files, cats, entries, top: popular(cats, entries, only) };
 }

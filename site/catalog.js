@@ -1,5 +1,5 @@
 // Catalog page: loads the live resale catalog from this origin and searches it in the browser.
-import { CATALOG_PATH, CATEGORIES, PLAIN_REFUND, SETUP, buyCommand, categorize, categoryOf, itemPath, mcpCommand, plainCall, search, usd, x402Snippet } from './catalog-core.js';
+import { CATALOG_PATH, CATEGORIES, PLAIN_REFUND, SETUP, buyCommand, buyersNote, categorize, categoryOf, itemPath, mcpCommand, plainCall, search, usd, x402Snippet } from './catalog-core.js';
 
 const $ = id => document.getElementById(id);
 const PAGE = 50;
@@ -12,7 +12,7 @@ function card(e) {
   const el = document.createElement('article');
   el.className = 'card cat-item';
   el.innerHTML = `
-    <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b><code>${esc(e.service)}</code>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}<a class="cat-tag" href="?category=${esc(e.category)}">${esc(categoryOf(e.category).title)}</a></div>
+    <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b><code>${esc(e.service)}</code>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}${buyersNote(e) ? `<span class="cat-method">${buyersNote(e)}</span>` : ''}<a class="cat-tag" href="?category=${esc(e.category)}">${esc(categoryOf(e.category).title)}</a></div>
     <p>${esc(e.description || '(no description)')}</p>
     <p class="cat-id"><a href="${esc(itemPath(e))}"><code>${esc(e.id)}</code></a></p>
     <details><summary>Buy with any x402 client</summary><p class="cat-id"><code></code></p><pre></pre><button class="btn btn-ghost btn-sm" type="button">Copy</button><p class="fine">${esc(PLAIN_REFUND)}</p></details>
