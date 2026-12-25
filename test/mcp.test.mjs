@@ -20,7 +20,7 @@ test('silkbroad mcp lists tools, lists offers, buys inference and returns the si
       assert.equal(init.serverInfo.name, 'silkbroad');
       notify('notifications/initialized');
       const { tools } = (await rpc('tools/list')).result;
-      assert.deepEqual(tools.map(t => t.name), ['list_offers', 'buy_inference', 'buy_service', 'post_bid', 'list_bids', 'report_seller', 'get_budget', 'search_x402', 'get_receipt']);
+      assert.deepEqual(tools.map(t => t.name), ['list_offers', 'buy_inference', 'buy_service', 'search_market', 'post_bid', 'list_bids', 'report_seller', 'get_budget', 'search_x402', 'get_receipt']);
 
       const listed = await call(rpc, 'list_offers');
       assert.equal(listed.isError, false);

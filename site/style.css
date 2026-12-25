@@ -446,3 +446,4 @@ a.st-bar-label:hover { color: var(--blue-1); }
 @media (prefers-reduced-motion: reduce) {
   .st-orb span:nth-child(2), .st-orb span:nth-child(3), .st-teaser-dot { animation: none; }
 }
+.mk-check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }

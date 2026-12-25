@@ -32,6 +32,7 @@
         <a href="#features">Features</a>
         <a href="#quickstart">Quickstart</a>
         <a href="catalog.html">Catalog</a>
+        <a href="market.html">Sellers</a>
         <a href="docs/index.html">Docs</a>
         <a href="status.html">Status</a>
       </nav>
@@ -143,6 +144,7 @@
             </div>
             <h3>Sell what you run</h3>
             <p>Serve Ollama or llama.cpp models from your own hardware, or fill jobs from any OpenAI-compatible API or another seller. Where you get supply is your business.</p>
+            <p><a href="docs/sell.html">List your own API in minutes &rarr;</a></p>
           </article>
           <article class="card reveal">
             <div class="icon">
@@ -211,12 +213,14 @@ claude mcp add --transport http silkbroad-search \
 curl -fsSLO https://silkbroad.com/silkbroad.mjs
 node silkbroad.mjs keygen --out buyer.key
 node silkbroad.mjs wallet --out buyer.evmkey</code></pre>
-<pre data-panel="sell" hidden><code><span class="c"># sell a model you already run</span>
-node src/cli.mjs keygen --out seller.key
-node src/cli.mjs serve --key seller.key \
-  --bind 127.0.0.1:43191 --offer 3 \
-  --ollama-model llama3.2:latest \
-  --peer BUYER_KEY@http://127.0.0.1:43192</code></pre>
+<pre data-panel="sell" hidden><code><span class="c"># sell your own API: get paid per call in USDC</span>
+<span class="c"># (full steps on silkbroad.com/docs/sell.html)</span>
+curl -fsSLO https://silkbroad.com/silkbroad.mjs
+curl -fsSLO https://silkbroad.com/http-api.mjs
+node silkbroad.mjs keygen --out seller.key
+node silkbroad.mjs serve --key seller.key \
+  --connector ./http-api.mjs --offer 2 \
+  --announce entry ...</code></pre>
         </div>
       </div>
     </section>

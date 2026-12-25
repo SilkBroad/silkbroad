@@ -29,6 +29,7 @@ import { CATALOG, LOCAL_REFERRALS, LOCAL_REPORTS, LOCAL_TRUST_LISTS, getJSON, re
 import { attestOutput, checkAttestation, METHOD } from './verification.mjs';
 import { SpendLimits } from './spend-limits.mjs';
 import { ENTRY_NODES } from './entry-nodes.mjs';
+import { readMarket, searchOffers, startAnnouncing } from './market.mjs';
 const MAX_EVIDENCE = 16 * 1024 * 1024;
 
 const usage = `SilkBroad local prototype (no money; use only on a trusted machine)
@@ -50,12 +51,15 @@ const usage = `SilkBroad local prototype (no money; use only on a trusted machin
                   [--resell-catalog FILE.json --resell-wallet EVMKEY]  # more offers: one per resold x402 endpoint
                   [--connector-offers FILE.json|URL] [--pay-settle-first]  # more offers: [{ url, offer }] HTTP connectors (e.g. x402 resale ladder)
                   [--tunnel-allow HOST:PORT... | a tunnel connector] [--tunnel-price N [--tunnel-per unit:byte|unit:kib|unit:mib]]  # with --peer-transport-buyer
+                  [--announce entry|URL]... [--description TEXT] [--example JSON]  # list this seller in market directories (docs/SELL.md)
+                  [--market-directory [--market-deny KEY|HOST]...]  # list announced sellers on GET /v1/market (--gossip-open does too)
   silkbroad earnings --pay-journal FILE [--pay-rpc URL]  # seller's realized test-token earnings (finalized minus prepaid credit owed)
   silkbroad escrow-settle --verdict FILE --pay-wallet EVMKEY --pay-rpc URL [--wait-open S] [--refund-expired]  # settle a review escrow (#48)
   silkbroad report --key FILE --subject-type peer|listing --subject ID --reason abuse|fraud|prohibited-service|spam|low-quality
   silkbroad report --key FILE --reason overcharged --receipt FILE   # disputed receipt (one saved buy receipt line) as evidence
   silkbroad trust-list --key FILE --trust KEY... [--ttl-days N]   # signed list of reporter keys you vouch for
   silkbroad list --node http://127.0.0.1:PORT
+  silkbroad list --market entry|URL [--query TEXT]   # offers of every seller a market directory lists
   silkbroad discover --node URL             # signed listing leads; not trusted peers
   silkbroad buy --node http://127.0.0.1:PORT --key FILE --peer KEY@URL --cap SIM_CAP (--prompt TEXT | --prompt-stdin)
                 [--service inference/ollama-v1 --model MODEL:TAG] [--preflight] [--peer-route MULTIADDR | --no-peer-transport]
@@ -67,13 +71,15 @@ const usage = `SilkBroad local prototype (no money; use only on a trusted machin
                 # any connector's service; --grant-out buys side delivery and saves the sealed access grant;
                 # --session buys at most N steps of a per-second session offer and prints each signed step (libp2p too);
                 # --subscribe buys a per-period subscription and saves its signed pass; --pass uses it (no payment)
+  silkbroad buy --market entry|URL --seller KEY --key FILE --cap SIM_CAP --service SERVICE --input JSON [--pay ...]
+                # buy from a seller found with list --market; no node and no pin needed
   silkbroad tunnel --node URL --key FILE --peer KEY@URL [--peer-route MULTIADDR] --cap SIM_CAP [--proxy-port PORT] [--pay ... --pay-deposit ATOMS]
                 # local HTTP CONNECT proxy; each CONNECT is one metered tunnel job (cap each) through the seller
   silkbroad gateway --node URL --key FILE --peer KEY@URL --cap SIM_CAP [--bind 127.0.0.1:PORT] [--pass FILE]
                 [--review-with KEY@URL... --review-cap SIM_CAP [--escrow-reviewer ADDR]] [--no-peer-transport]
                 # OpenAI-compatible API (GET /v1/models, POST /v1/chat/completions, /v1/completions)
                 # runs @silkbroad/openai-gateway (SilkBroad/connectors) over a child mcp
-  silkbroad mcp [--node URL] [--x402-catalog URL] --key FILE --peer KEY@URL --cap SIM_CAP [--pass FILE] [--review-with KEY@URL... --review-cap SIM_CAP [--escrow-reviewer ADDR]] [--no-peer-transport]
+  silkbroad mcp [--node URL] [--x402-catalog URL] [--market entry|URL] --key FILE --peer KEY@URL --cap SIM_CAP [--pass FILE] [--review-with KEY@URL... --review-cap SIM_CAP [--escrow-reviewer ADDR]] [--no-peer-transport]
                 # MCP server on stdio: list_offers, buy_inference, buy_service, post_bid, list_bids, report_seller, get_receipt
   silkbroad digest --node URL --key FILE --peer KEY@URL --cap SIM_CAP (--text TEXT | --text-stdin) [--no-peer-transport]
   silkbroad buy-batch --node URL --key FILE --peer KEY@URL --budget SIM_TOTAL --cap SIM_PER_JOB [--no-peer-transport] < prompts.json
@@ -195,6 +201,8 @@ function opts(args, strings, multis = [], flags = []) {
   for (let i = 0; i < args.length; i++) {
     // A valid base64url public key may itself begin with '-'; it is not an option.
     if (['--peer', '--source-from'].includes(args[i]) && /^-[A-Za-z0-9_-]{42}@https?:\/\/[a-z0-9.-]+:[0-9]+$/.test(args[i + 1])) {
+      normalized.push(args[i] + '=' + args[++i]);
+    } else if (['--seller', '--market-deny'].includes(args[i]) && /^-[A-Za-z0-9_-]{42}$/.test(args[i + 1])) {
       normalized.push(args[i] + '=' + args[++i]);
     } else {
       normalized.push(args[i]);
@@ -525,8 +533,8 @@ async function main() {
     console.log(publicID(loadKey(required(o, 'key'))));
   } else if (command === 'serve') {
     const o = opts(args,
-      ['key', 'bind', 'peer', 'offer', 'bid', 'bid-max', 'bid-service', 'bid-model', 'ollama-model', 'ollama-port', 'llama-model', 'llama-port', 'source-from', 'source-cap', 'tls-cert', 'tls-key', 'peer-cert', 'upstream-openai', 'upstream-model', 'upstream-key-file', 'upstream-cost', 'margin', 'peer-transport-buyer', 'gossip-peer', 'peer-transport-ws', 'public-url', 'share-report', 'share-trust-list', 'max-concurrent', 'capacity', 'max-seconds', 'per', 'step', 'period', 'pass-jobs', 'max-prompt-bytes', 'max-output-bytes', 'key-rate', 'ip-rate', 'connector', 'connector-config', 'connector-cmd', 'connector-url', 'resell-x402', 'resell-service', 'resell-wallet', 'resell-max', 'resell-method', 'resell-catalog', 'connector-offers', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2', 'pay-batch', 'pay-deposit-max', 'escrow', 'escrow-reviewer', 'escrow-max-seconds', 'tunnel-allow', 'tunnel-price', 'tunnel-per', 'relay', 'accept', 'trust-reporter', 'trust-curator', 'announce-route', 'verdict-key', 'verdict-rpc', 'claims-dir', 'claims-window', 'refund-policy'],
-      ['peer', 'peer-cert', 'peer-transport-buyer', 'gossip-peer', 'share-report', 'share-trust-list', 'tunnel-allow', 'trust-reporter', 'trust-curator', 'announce-route', 'escrow-reviewer'], ['pay-mainnet', 'referrals', 'digest-service', 'review-service', 'peer-transport', 'no-peer-transport', 'open-admission', 'gossip-open', 'pay-settle-first']);
+      ['key', 'bind', 'peer', 'offer', 'bid', 'bid-max', 'bid-service', 'bid-model', 'ollama-model', 'ollama-port', 'llama-model', 'llama-port', 'source-from', 'source-cap', 'tls-cert', 'tls-key', 'peer-cert', 'upstream-openai', 'upstream-model', 'upstream-key-file', 'upstream-cost', 'margin', 'peer-transport-buyer', 'gossip-peer', 'peer-transport-ws', 'public-url', 'share-report', 'share-trust-list', 'max-concurrent', 'capacity', 'max-seconds', 'per', 'step', 'period', 'pass-jobs', 'max-prompt-bytes', 'max-output-bytes', 'key-rate', 'ip-rate', 'connector', 'connector-config', 'connector-cmd', 'connector-url', 'resell-x402', 'resell-service', 'resell-wallet', 'resell-max', 'resell-method', 'resell-catalog', 'connector-offers', ...payOptions, 'pay-journal', 'pay-rpc', 'pay-rpc2', 'pay-batch', 'pay-deposit-max', 'escrow', 'escrow-reviewer', 'escrow-max-seconds', 'tunnel-allow', 'tunnel-price', 'tunnel-per', 'relay', 'accept', 'trust-reporter', 'trust-curator', 'announce-route', 'verdict-key', 'verdict-rpc', 'claims-dir', 'claims-window', 'refund-policy', 'description', 'example', 'announce', 'market-deny'],
+      ['announce', 'market-deny', 'peer', 'peer-cert', 'peer-transport-buyer', 'gossip-peer', 'share-report', 'share-trust-list', 'tunnel-allow', 'trust-reporter', 'trust-curator', 'announce-route', 'escrow-reviewer'], ['pay-mainnet', 'referrals', 'digest-service', 'review-service', 'peer-transport', 'no-peer-transport', 'open-admission', 'gossip-open', 'pay-settle-first', 'market-directory']);
     // The peer transport is on by default when integration/peer-transport is installed (#107). Any libp2p flag requires it;
     // with none, the node joins as an open gossip peer on loopback. --no-peer-transport keeps the node HTTP-only.
     const peerFlags = o['peer-transport-buyer'] !== undefined || o['gossip-peer'] !== undefined || Boolean(o['gossip-open']) ||
@@ -567,6 +575,13 @@ async function main() {
       insist(o[name] === undefined || o['open-admission'], '--' + name + ' requires --open-admission');
     }
     insist(!o['open-admission'] || o.offer !== undefined || o['upstream-cost'] !== undefined, '--open-admission requires --offer');
+    // Market directory (docs/SELL.md): --announce tells directories about this seller; --market-directory runs one.
+    const announceTo = (o.announce ?? []).flatMap(directories);
+    insist(announceTo.length === 0 || (o.offer !== undefined && o['open-admission']), '--announce needs --offer and --open-admission: buyers there are strangers');
+    insist(announceTo.length === 0 || o['public-url'] !== undefined || announceTo.every(url => url.startsWith('http://127.0.0.1:')),
+      '--announce needs --public-url https://HOST:PORT, the address buyers reach this node at');
+    const exampleInput = o.example === undefined ? undefined : jsonObject(o.example, 'example');
+    insist(o['market-deny'] === undefined || o['market-directory'] || o['gossip-open'], '--market-deny needs --market-directory or --gossip-open');
     checkPayOptions(o, 'pay-journal');
     insist(o.pay !== undefined || (o['pay-rpc'] === undefined && o['pay-rpc2'] === undefined), '--pay-rpc needs --pay');
     insist(o.pay !== undefined || o['pay-batch'] === undefined, '--pay-batch needs --pay');
@@ -756,6 +771,10 @@ async function main() {
       ...(o['open-admission'] ? { openAdmission: true } : {}),
       ...(o['key-rate'] === undefined ? {} : { keyRate: Number(o['key-rate']) }),
       ...(o['ip-rate'] === undefined ? {} : { ipRate: Number(o['ip-rate']) }),
+      ...(o.description === undefined ? {} : { description: o.description }),
+      ...(exampleInput === undefined ? {} : { exampleInput }),
+      // An open gossip hub already relays strangers' listings, so it is a market directory too.
+      ...(o['market-directory'] || o['gossip-open'] ? { market: { deny: o['market-deny'] ?? [] } } : {}),
     });
     emit({ origin: node.origin, id: node.id, status: 'listening', ...(paid ? { payTo: paid.payTo } : {}) });
     paid?.settle?.start(Number(process.env.SILKBROAD_PAY_POLL_MS ?? 15_000));
@@ -785,7 +804,9 @@ async function main() {
       } catch (error) { await node.stop(); throw error; }
       emit({ route: peers2p.route, ...(peers2p.wsRoute ? { wsRoute: peers2p.wsRoute } : {}), status: 'peer-transport' });
     }
-    const stop = () => { void Promise.all([node.stop(), peers2p?.stop(), paid?.settle?.stop()]).then(() => paid?.journal.close()).catch(error => { console.error(error.message); process.exitCode = 1; }); };
+    const announcing = announceTo.length === 0 ? undefined
+      : startAnnouncing({ origin: node.origin, directories: announceTo, log: emit });
+    const stop = () => { announcing?.stop(); void Promise.all([node.stop(), peers2p?.stop(), paid?.settle?.stop()]).then(() => paid?.journal.close()).catch(error => { console.error(error.message); process.exitCode = 1; }); };
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
   } else if (command === 'x402') {
@@ -932,8 +953,15 @@ async function main() {
       attestation: await readEnvelopeFile(required(o, 'attestation')),
     }));
   } else if (command === 'list' || command === 'discover') {
-    const o = opts(args, ['node', 'node-cert', 'peer', 'peer-cert', ...policyOptions], ['peer', 'peer-cert', ...policyOptions], policyFlags);
+    const o = opts(args, ['node', 'node-cert', 'peer', 'peer-cert', 'market', 'query', ...policyOptions], ['peer', 'peer-cert', ...policyOptions], policyFlags);
     const visible = await localPolicy(o);
+    if (o.market !== undefined) {
+      insist(command === 'list' && o.node === undefined && o.peer === undefined, '--market goes with list, without --node or --peer');
+      const { offers } = await readMarket(marketURL(o.market));
+      emit(searchOffers(rankListings(offers, visible), { q: o.query ?? '', limit: Infinity }));
+      return;
+    }
+    insist(o.query === undefined, '--query needs --market');
     // `list --peer ID@ORIGIN` without --node: that seller's own signed listings (no node of your own needed).
     const peers = peerList(o.peer, o['peer-cert']);
     insist(command === 'list' || peers.length === 0, 'discover reads your node; use --node');
@@ -1003,17 +1031,19 @@ async function main() {
     const [code, signal] = await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', (c, s) => resolve([c, s])); });
     process.exitCode = code ?? (signal ? 1 : 0);
   } else if (command === 'mcp') {
-    const o = opts(args, ['node', 'node-cert', 'x402-catalog', 'key', 'peer', 'peer-cert', 'cap', 'pass', ...reviewOptions, ...buyerPayOptions, 'escrow-reviewer', 'escrow-seconds', ...spendOptions, ...policyOptions], ['peer', 'peer-cert', 'review-with', 'review-cert', ...policyOptions], ['no-peer-transport', 'pay-mainnet', ...policyFlags]);
+    const o = opts(args, ['node', 'node-cert', 'x402-catalog', 'market', 'key', 'peer', 'peer-cert', 'cap', 'pass', ...reviewOptions, ...buyerPayOptions, 'escrow-reviewer', 'escrow-seconds', ...spendOptions, ...policyOptions], ['peer', 'peer-cert', 'review-with', 'review-cert', ...policyOptions], ['no-peer-transport', 'pay-mainnet', ...policyFlags]);
     // #48: every buy_inference pays into the seller's review escrow and returns the reviewer's verdict for escrow-settle.
     checkAgentEscrow(o);
     const peers = peerList(o.peer, o['peer-cert']);
-    insist(peers.length > 0, 'provide an expected seller with --peer');
+    insist(peers.length > 0 || o.market !== undefined, 'provide an expected seller with --peer, or --market entry');
+    const marketAt = o.market === undefined ? undefined : marketURL(o.market);
     // No --node: offers come from the pinned sellers' own signed listings, so an agent needs only the one-file CLI.
     const node = o.node;
     await serveStdio(createMcpServer({
       // #191: --pass FILE sends every buy_inference as a zero-cap job on a saved subscription pass.
       ...subscriptionSettings(o),
       node, nodeCertificate: node === undefined ? undefined : certFor(node, o['node-cert']), key: loadKey(required(o, 'key')), peers,
+      ...(marketAt === undefined ? {} : { market: query => readMarket(marketAt, query) }),
       x402Catalog: catalogSource(o['x402-catalog'] ?? DEFAULT_X402_CATALOG),
       cap: credits(o.cap, 'cap'), ...reviewSettings(o), pay: await buyerPay(o), ...spendLimits(o),
       // #176: buy_inference uses the offer's signed libp2p route by default, like buy (#107).
@@ -1041,7 +1071,7 @@ async function main() {
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
   } else if (command === 'buy') {
-    const o = opts(args, ['node', 'node-cert', 'key', 'peer', 'peer-cert', 'cap', 'prompt', 'service', 'model', 'peer-route', 'job-out', 'review-with', 'review-cert', 'review-cap', 'attestation-out', 'input', 'grant-out', 'max-steps', 'pass', 'pass-out', ...payOptions, 'pay-max', 'pay-batch', 'pay-credit', 'pay-deposit', 'escrow-reviewer', 'escrow-seconds', 'verdict-out', ...spendOptions, ...policyOptions], ['peer', 'peer-cert', 'review-with', 'review-cert', ...policyOptions], ['prompt-stdin', 'preflight', 'session', 'subscribe', 'no-peer-transport', 'pay-mainnet', ...policyFlags]);
+    const o = opts(args, ['node', 'node-cert', 'key', 'peer', 'peer-cert', 'cap', 'prompt', 'service', 'model', 'peer-route', 'job-out', 'market', 'seller', 'review-with', 'review-cert', 'review-cap', 'attestation-out', 'input', 'grant-out', 'max-steps', 'pass', 'pass-out', ...payOptions, 'pay-max', 'pay-batch', 'pay-credit', 'pay-deposit', 'escrow-reviewer', 'escrow-seconds', 'verdict-out', ...spendOptions, ...policyOptions], ['peer', 'peer-cert', 'review-with', 'review-cert', ...policyOptions], ['prompt-stdin', 'preflight', 'session', 'subscribe', 'no-peer-transport', 'pay-mainnet', ...policyFlags]);
     checkBuyerPayOptions(o);
     // #48: pay into the seller's review escrow; the --review-with reviewer must sign verdicts as ADDR.
     insist(o['escrow-reviewer'] === undefined || (o.pay !== undefined && o['pay-max'] !== undefined && o['pay-batch'] === undefined
@@ -1069,12 +1099,11 @@ async function main() {
     const prompt = o['prompt-stdin']
       ? new TextDecoder('utf-8', { fatal: true }).decode(await readBytes(process.stdin, MAX_PROMPT_CEILING))
       : required(o, 'prompt');
-    const peers = peerList(o.peer, o['peer-cert']);
-    insist(peers.length > 0, 'provide an expected seller with --peer');
+    const { peers, listed } = await sellersOf(o);
     // No --node: read the pinned sellers' own signed listings, so a newcomer needs no node of their own.
     insist(o.node !== undefined || reviewers.length === 0, '--review-with needs --node');
     const node = o.node, nodeCertificate = node === undefined ? undefined : certFor(node, o['node-cert']);
-    const catalog = await offerCatalog({ node, nodeCertificate, peers });
+    const catalog = listed ?? await offerCatalog({ node, nodeCertificate, peers });
     const limits = spendLimits(o);
     if (o['peer-route'] !== undefined) {
       insist(peers.length === 1, '--peer-route takes exactly one --peer');
@@ -1122,6 +1151,30 @@ async function main() {
     throw new Error('unknown command; see --help');
   }
 }
+// entry (every known public entry node) or a directory's own URL; the port may be left out for https.
+const withPort = url => /^https:\/\/[^/:]+\/?$/.test(url) ? url.replace(/\/$/, '') + ':443' : url;
+const directories = text => text === 'entry' ? ENTRY_NODES.map(({ origin }) => withPort(origin)) : [withPort(text)];
+const marketURL = text => directories(text)[0];
+function jsonObject(text, name) {
+  let value;
+  try { value = JSON.parse(text); } catch { insist(false, '--' + name + ' must be a JSON object'); }
+  insist(value && typeof value === 'object' && !Array.isArray(value), '--' + name + ' must be a JSON object');
+  return value;
+}
+// Who buy may buy from: the pinned --peer sellers, or the one --seller KEY as a --market directory lists it. The key is
+// always named, so a stranger cannot take a sale by listing the same service cheaper.
+async function sellersOf(o) {
+  insist((o.market === undefined) === (o.seller === undefined), '--market and --seller KEY go together');
+  if (o.market === undefined) {
+    const peers = peerList(o.peer, o['peer-cert']);
+    insist(peers.length > 0, 'provide an expected seller with --peer, or --market entry --seller KEY');
+    return { peers };
+  }
+  insist(o.peer === undefined && o.node === undefined, '--market replaces --peer and --node');
+  const { offers, peers } = await readMarket(marketURL(o.market), { seller: o.seller, service: o.service });
+  insist(offers.length > 0, 'that seller has no live offer' + (o.service === undefined ? '' : ' for ' + o.service) + ' in this market');
+  return { peers, listed: offers };
+}
 // buy --session --max-steps N (#104): at most N steps of a per-second session offer; prints each signed step.
 function sessionSettings(o) {
   if (!o.session) return {};
@@ -1160,12 +1213,11 @@ async function buyInput(o, reviewers, reviewCap) {
   const side = o['grant-out'] !== undefined;
   const pair = side ? grantKeyPair() : undefined;
   if (side) input = { ...input, [GRANT_KEY_FIELD]: pair.publicKey };
-  const peers = peerList(o.peer, o['peer-cert']);
-  insist(peers.length > 0, 'provide an expected seller with --peer');
+  const { peers, listed } = await sellersOf(o);
   // No --node: read the pinned sellers' own signed listings, so a newcomer needs no node of their own.
   insist(o.node !== undefined || reviewers.length === 0, '--review-with needs --node');
   const node = o.node, nodeCertificate = node === undefined ? undefined : certFor(node, o['node-cert']), key = loadKey(required(o, 'key'));
-  const catalog = await offerCatalog({ node, nodeCertificate, peers });
+  const catalog = listed ?? await offerCatalog({ node, nodeCertificate, peers });
   const pay = await buyerPay(o), limits = spendLimits(o);
   // Side delivery buys only offers that say so; on-protocol buys never take one by accident.
   const target = side ? { service, delivery: 'side' } : { service };

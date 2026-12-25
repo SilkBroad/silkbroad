@@ -53,6 +53,7 @@ export function llmsTxt(docs, origin = SITE_ORIGIN) {
 - [Catalog JSON](${origin}${CATALOG_PATH}): every resold endpoint, refreshed every few hours. Shape: \`{ count, updatedAt, atomsPerCredit, entries: [{ id, service, price, method, description, example? }] }\`. \`price\` is in credits; 1 credit = ${'$'}0.001 USDC (atomsPerCredit 1000).
 - [Catalog page](${origin}/catalog.html): the same list, searchable by text and price, with a buy command per entry.
 - [Remote MCP server](${REMOTE_MCP_URL}): search the catalog with nothing installed (streamable HTTP, read-only tool \`search_x402\`). Claude Code: \`${REMOTE_MCP_ADD}\`. Other clients: add ${REMOTE_MCP_URL} as an HTTP MCP server. Registry entry: [server.json](${origin}/server.json).
+- [Independent sellers](${origin}/market.html): offers people list themselves, as signed JSON at ${ENTRY.origin}/v1/market. To sell your own API: [selling guide](${origin}/docs/sell.html).
 - Entry node: ${ENTRY.origin}, peer id \`${ENTRY.id}\`. Payment token: Base mainnet USDC \`${BASE_USDC}\`.
 
 ## How to buy one call

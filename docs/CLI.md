@@ -425,6 +425,21 @@ of that port, and peers pin the hub with
 only loopback TCP/WebSocket or a DNS name on 443 over wss; Noise still
 authenticates the hub's key end to end, so the tunnel cannot pose as the hub.
 
+## Market directory
+
+How sellers and buyers who do not know each other meet; the selling guide is [SELL.md](SELL.md).
+
+- `serve --announce entry|URL` tells a directory this seller's `--public-url` (`POST /v1/market`), now and every 10
+  minutes. `entry` means the public entry nodes in `src/entry-nodes.mjs`. `--description` and `--example` say what the
+  offer sells. The node prints `listed` or `not-listed` with the reason.
+- `serve --market-directory` runs a directory, and so does `--gossip-open`: it reads each announced origin's signed listings,
+  serves the live offers on `GET /v1/market[?service=ID][&seller=KEY]`, re-reads every 5 minutes and drops a seller
+  after two failed reads. It lists at most 1,000 origins and 16 offers per origin, and dials public addresses only.
+  `--market-deny KEY|HOST` refuses a seller key, or a host with its subdomains.
+- `list --market entry|URL [--query TEXT]` prints the offers. `buy --market entry|URL --seller=KEY` buys from one of
+  them, and `mcp --market entry|URL` adds the `search_market` tool and the `seller` argument of `buy_service`. A market
+  seller is only ever bought from by its key: service names are free text, and anyone can copy one at a lower price.
+
 ## Byte tunnels (proxy bandwidth)
 
 A seller can sell metered byte tunnels to its pinned libp2p buyers:
