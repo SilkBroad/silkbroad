@@ -1,5 +1,5 @@
 // Catalog page: loads the live resale catalog from this origin and searches it in the browser.
-import { CATALOG_PATH, CATEGORIES, SETUP, buyCommand, categorize, categoryOf, itemPath, mcpCommand, search, usd } from './catalog-core.js';
+import { CATALOG_PATH, CATEGORIES, PLAIN_REFUND, SETUP, buyCommand, categorize, categoryOf, itemPath, mcpCommand, plainCall, search, usd, x402Snippet } from './catalog-core.js';
 
 const $ = id => document.getElementById(id);
 const PAGE = 50;
@@ -15,13 +15,19 @@ function card(e) {
     <div class="cat-head"><b class="cat-price">${usd(e.price, apc)}</b><code>${esc(e.service)}</code>${e.method ? `<span class="cat-method">${esc(e.method)}</span>` : ''}<a class="cat-tag" href="?category=${esc(e.category)}">${esc(categoryOf(e.category).title)}</a></div>
     <p>${esc(e.description || '(no description)')}</p>
     <p class="cat-id"><a href="${esc(itemPath(e))}"><code>${esc(e.id)}</code></a></p>
-    <details><summary>Buy one call</summary><pre></pre><button class="btn btn-ghost btn-sm" type="button">Copy</button></details>`;
-  el.querySelector('pre').textContent = buyCommand(e, { atomsPerCredit: apc });
-  const btn = el.querySelector('button');
-  btn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(el.querySelector('pre').textContent); btn.textContent = 'Copied'; }
-    catch { btn.textContent = 'Select to copy'; }
-    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+    <details><summary>Buy with any x402 client</summary><p class="cat-id"><code></code></p><pre></pre><button class="btn btn-ghost btn-sm" type="button">Copy</button><p class="fine">${esc(PLAIN_REFUND)}</p></details>
+    <details><summary>Buy with the SilkBroad CLI</summary><pre></pre><button class="btn btn-ghost btn-sm" type="button">Copy</button></details>`;
+  const call = plainCall(e);
+  el.querySelector('details code').textContent = `${call.method} ${call.url}`;
+  const texts = [x402Snippet(e), buyCommand(e, { atomsPerCredit: apc })];
+  el.querySelectorAll('details').forEach((box, i) => {
+    box.querySelector('pre').textContent = texts[i];
+    const btn = box.querySelector('button');
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(texts[i]); btn.textContent = 'Copied'; }
+      catch { btn.textContent = 'Select to copy'; }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+    });
   });
   return el;
 }

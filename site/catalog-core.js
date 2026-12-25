@@ -137,6 +137,42 @@ export function buyCommand(entry, { atomsPerCredit = 1000, entryNode = ENTRY } =
   ].join('\n');
 }
 
+// The same entry as a plain x402 URL, for buyers who already have an x402 wallet: nothing of SilkBroad's to install.
+// GET takes the input as the query and POST as a JSON body; the seller calls the upstream with its own method.
+export const X402_CALL_URL = 'https://silkbroad.com/x402-resale/call';
+const scalar = v => ['string', 'number', 'boolean'].includes(typeof v);
+export function plainCall(entry) {
+  const input = entry.example ?? {};
+  const url = new URL(`${X402_CALL_URL}/${entry.id}`);
+  if (entry.method !== 'GET' || !Object.values(input).every(scalar)) return { method: 'POST', url: url.href, body: input };
+  for (const [k, v] of Object.entries(input)) url.searchParams.set(k, String(v));
+  return { method: 'GET', url: url.href };
+}
+
+// One paid call of the entry with the standard x402 client packages.
+export function x402Snippet(entry) {
+  const call = plainCall(entry);
+  const url = JSON.stringify(call.url);
+  return [
+    '// npm install @x402/fetch @x402/evm viem',
+    "import { wrapFetchWithPaymentFromConfig } from '@x402/fetch';",
+    "import { ExactEvmScheme } from '@x402/evm';",
+    "import { privateKeyToAccount } from 'viem/accounts';",
+    '',
+    'const account = privateKeyToAccount(process.env.PRIVATE_KEY); // a Base wallet with a little USDC',
+    'const pay = wrapFetchWithPaymentFromConfig(fetch, {',
+    "  schemes: [{ network: 'eip155:8453', client: new ExactEvmScheme(account) }],",
+    '});',
+    ...(call.method === 'GET' ? [`const res = await pay(${url});`] : [
+      `const res = await pay(${url}, {`,
+      "  method: 'POST', headers: { 'content-type': 'application/json' },",
+      `  body: JSON.stringify(${JSON.stringify(call.body)}),`,
+      '});']),
+    'console.log(await res.text());',
+  ].join('\n');
+}
+export const PLAIN_REFUND = 'If the call fails after you paid, you get the payment back on chain within about 10 minutes, unless the API itself took our payment for the call.';
+
 export const CLI_PATH = '/silkbroad.mjs';
 export const SETUP = [
   'curl -fsSLO https://silkbroad.com/silkbroad.mjs     # the whole CLI in one file; needs only Node 22.13+',
