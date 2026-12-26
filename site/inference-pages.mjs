@@ -109,7 +109,7 @@ ${directSellers}
       <p class="sub">Let your agent look for models itself:</p>
       ${code('inf-mcp', REMOTE_MCP_ADD)}
       <ul class="checks">
-        <li><b>One fixed price per call.</b> It covers a request about the size of the endpoint's example. If the original seller asks more for a longer one, the call is refused before you pay.</li>
+        <li><b>You see the price before you pay.</b> The listed price covers a request about the size of the endpoint's example. For a longer one the original seller may ask more, and the payment request then names that price. The most a call can cost is $0.05.</li>
         <li><b>Failed calls.</b> ${esc(PLAIN_REFUND)}</li>
         <li><b>Streaming.</b> Send <code>"stream": true</code> to a chat endpoint to read the answer as server-sent events. It arrives piece by piece when the original endpoint streams, and in one piece when it does not.</li>
         <li><b>Your prompt is readable</b> by us and by the seller that answers. Send nothing secret.</li>
